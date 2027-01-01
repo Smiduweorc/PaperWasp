@@ -75,3 +75,8 @@ PaperWasp has a clean git history as the original was inspired by [ConvertX](htt
 As a result from run 1 of the event and the noted difficulties, we made an initial revision of it (adding a cache, job limits, microservice style and using postgresql instead), but we still noticed a few oddities when handling larger workloads across different users.
 
 One thing that bugged (HAHA BUGGED) us the most that we had very little control over the roles, user's details and logins (some other stuff like lacking an API as well but yeah). So this project is based on a lesson well learnt and an ideal version of what we would have wanted for the event.
+
+> This project is a little different in that this was the first few times I have open sourced a project where a lot of the UI was done by an LLM. I still think there are a good number of imperfections and I think I will look into re-designing some parts of it by hand.
+> I started using a it of mobbin and open-UI for this project against what I would normally do which is to just do it myself without wireframes as I go and this was mostly just one for fun.
+>
+> Overall I think I got the UI done terrifyingly fast. That said there were numerous times I had to repeatedly document, copy interface shapes, architecture and details as it could not actually seem to understand it directly from the code itself (possibly due to the way I am prompting it or that I am a bit more strict that others. It seems to keep wanting to break away from my tech stack on numerous occasions and also remove lacewing in favour of other jwt libs lol.1)
