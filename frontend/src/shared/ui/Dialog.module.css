@@ -1,0 +1,65 @@
+.dialog {
+	width: min(34rem, calc(100vw - 2rem));
+	max-width: none;
+	max-height: calc(100dvh - 2rem);
+	padding: 0;
+	border: 1px solid var(--control);
+	border-radius: var(--radius-large);
+	background: var(--surface);
+	color: var(--text);
+	box-shadow: var(--shadow);
+	overflow: auto;
+}
+
+.dialog::backdrop {
+	background: rgb(0 0 0 / 0.55);
+}
+
+.head {
+	display: flex;
+	align-items: start;
+	justify-content: space-between;
+	gap: var(--space-3);
+	padding: var(--space-4) var(--space-3) 0 var(--space-5);
+}
+
+.head h2 {
+	padding-top: 0.375rem;
+}
+
+.body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-4);
+	padding: var(--space-3) var(--space-5) var(--space-5);
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-3);
+	padding-top: var(--space-2);
+}
+
+@media (max-width: 37.5rem) {
+	.dialog {
+		width: 100vw;
+		max-height: 100dvh;
+		margin: auto 0 0;
+		border-width: 1px 0 0;
+		border-radius: var(--radius-large) var(--radius-large) 0 0;
+	}
+
+	.actions > * {
+		flex: 1 1 auto;
+	}
+}
+
+/* While the codes are asked for, the dialog that needed them steps aside. */
+:global(:root[data-confirming]) .dialog:not([data-codes]) {
+	visibility: hidden;
+}
+
+:global(:root[data-confirming]) .dialog:not([data-codes])::backdrop {
+	background: none;
+}

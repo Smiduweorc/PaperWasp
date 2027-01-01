@@ -1,0 +1,66 @@
+.wasp {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2) var(--space-4);
+	color: var(--muted);
+}
+
+.wasp svg {
+	flex: none;
+	max-width: 100%;
+	height: auto;
+	fill: none;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	stroke-width: 2;
+}
+
+.comb {
+	stroke: var(--control);
+}
+
+.legs {
+	stroke: var(--amber-fill);
+	stroke-width: 5;
+}
+
+.wing {
+	fill: var(--sunken);
+	stroke: var(--text);
+}
+
+.vein {
+	stroke: var(--text);
+	stroke-width: 1.5;
+}
+
+.body {
+	fill: var(--amber-fill);
+	stroke: var(--text);
+}
+
+.bands {
+	stroke: var(--text);
+	stroke-width: 5;
+}
+
+.chest {
+	fill: var(--text);
+}
+
+.collar {
+	stroke: var(--amber-fill);
+	stroke-width: 4;
+}
+
+.feelers {
+	stroke: var(--text);
+	stroke-width: 2.5;
+}
+
+.eye {
+	fill: var(--red);
+	stroke: var(--text);
+	stroke-width: 1.5;
+}

@@ -1,0 +1,9 @@
+{
+	// Two apps, two programs: each registers its own router with TanStack Router's types.
+	"files": [],
+	"references": [
+		{ "path": "./tsconfig.user.json" },
+		{ "path": "./tsconfig.admin.json" },
+		{ "path": "./tsconfig.node.json" }
+	]
+}

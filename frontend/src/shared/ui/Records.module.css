@@ -1,0 +1,94 @@
+.records {
+	container-type: inline-size;
+	border-block-start: 1px solid var(--line);
+}
+
+.record {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-1) var(--space-3);
+	min-height: 3.25rem;
+	padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+	border-block-end: 1px solid var(--line);
+}
+
+.record:has(.link):hover {
+	background: var(--surface);
+}
+
+.record:has(.link[aria-current]) {
+	background: var(--guide-soft);
+}
+
+.mark {
+	display: flex;
+}
+
+.main {
+	flex: 1 1 0;
+	min-width: min(7rem, 50%);
+}
+
+.title {
+	font-weight: 600;
+}
+
+.link {
+	text-decoration: none;
+}
+
+.link::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+
+.link:focus-visible {
+	outline: none;
+}
+
+.link:focus-visible::after {
+	outline: 2px solid var(--focus);
+	outline-offset: -2px;
+}
+
+.detail,
+.facts {
+	color: var(--muted);
+	font-size: var(--text-small);
+}
+
+.facts {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: var(--space-4);
+	font-variant-numeric: tabular-nums;
+}
+
+/* Above the link that covers the row. */
+.actions,
+.detail a,
+.facts a {
+	position: relative;
+	z-index: 1;
+}
+
+.actions {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+}
+
+@container (max-width: 36rem) {
+	.facts {
+		order: 1;
+		flex-basis: 100%;
+		padding-inline-start: 2rem;
+	}
+
+	.record:not(:has(.mark)) .facts {
+		padding-inline-start: 0;
+	}
+}

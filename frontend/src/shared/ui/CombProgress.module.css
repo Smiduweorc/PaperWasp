@@ -1,0 +1,80 @@
+.progress,
+.loading {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.progress path,
+.loading path {
+	fill: none;
+	stroke: var(--control);
+	transition: fill 300ms;
+}
+
+.progress .full {
+	fill: var(--guide);
+	stroke: var(--guide);
+}
+
+.progress .filling {
+	fill: var(--guide-soft);
+	stroke: var(--guide);
+}
+
+.loading path {
+	animation: fill 2.4s infinite both;
+}
+
+@keyframes fill {
+	0%,
+	100% {
+		fill: transparent;
+	}
+
+	15%,
+	70% {
+		fill: var(--guide);
+		stroke: var(--guide);
+	}
+
+	85% {
+		fill: transparent;
+	}
+}
+
+.loading path:nth-child(2) {
+	animation-delay: 120ms;
+}
+
+.loading path:nth-child(3) {
+	animation-delay: 240ms;
+}
+
+.loading path:nth-child(4) {
+	animation-delay: 360ms;
+}
+
+.loading path:nth-child(5) {
+	animation-delay: 480ms;
+}
+
+.loading path:nth-child(6) {
+	animation-delay: 600ms;
+}
+
+.loading path:nth-child(7) {
+	animation-delay: 720ms;
+}
+
+.loading path:nth-child(8) {
+	animation-delay: 840ms;
+}
+
+.loading path:nth-child(9) {
+	animation-delay: 960ms;
+}
+
+.loading path:nth-child(10) {
+	animation-delay: 1080ms;
+}

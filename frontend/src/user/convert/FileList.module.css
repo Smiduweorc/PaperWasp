@@ -1,0 +1,12 @@
+.error {
+	color: var(--red);
+	font-weight: 600;
+}
+
+.progress {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 var(--space-3);
+	font-variant-numeric: tabular-nums;
+}

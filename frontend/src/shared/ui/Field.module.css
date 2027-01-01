@@ -1,0 +1,108 @@
+.field {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-1);
+	min-width: 0;
+}
+
+.label {
+	font-weight: 600;
+}
+
+.hint {
+	color: var(--muted);
+	font-size: var(--text-small);
+}
+
+.error {
+	color: var(--red);
+	font-weight: 600;
+}
+
+.input {
+	width: 100%;
+	min-height: 2.75rem;
+	padding: 0.375rem var(--space-3);
+	border: 1px solid var(--control);
+	border-radius: var(--radius);
+	background: var(--raised);
+}
+
+.input[aria-invalid="true"] {
+	border-color: var(--red);
+	border-width: 2px;
+}
+
+textarea.input {
+	resize: vertical;
+}
+
+/* A date field is otherwise two pixels taller than the others in its row. */
+input.input,
+select.input {
+	height: 2.75rem;
+}
+
+/* Safari and Firefox style their own list; only the closed control is ours. */
+select.input {
+	text-overflow: ellipsis;
+}
+
+.unit {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.unitText {
+	color: var(--muted);
+	white-space: nowrap;
+}
+
+.check {
+	display: grid;
+	grid-template-columns: 1.25rem minmax(0, 1fr);
+	column-gap: var(--space-2);
+	align-items: center;
+}
+
+.check input {
+	width: 1.125rem;
+	height: 1.125rem;
+	margin: 0;
+}
+
+.check label {
+	padding-block: 0.5rem;
+	cursor: pointer;
+}
+
+.check .hint {
+	grid-column: 2;
+	margin-top: -0.375rem;
+	padding-bottom: 0.375rem;
+}
+
+.group {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 56rem) and (pointer: fine) {
+	.input {
+		min-height: 2.25rem;
+	}
+
+	input.input,
+	select.input {
+		height: 2.25rem;
+	}
+
+	.check label {
+		padding-block: 0.25rem;
+	}
+
+	.check .hint {
+		margin-top: -0.125rem;
+	}
+}

@@ -1,0 +1,70 @@
+.page {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-height: 100dvh;
+}
+
+.picture {
+	display: none;
+}
+
+.form {
+	display: grid;
+	align-content: start;
+	gap: var(--space-4);
+	width: min(100%, 28rem);
+	padding: var(--space-5) var(--space-4);
+	margin-inline: auto;
+}
+
+.form h1 {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+}
+
+.form form {
+	gap: var(--space-4);
+}
+
+/* A phone with its keyboard open: the button has to stay above it. */
+@media (max-width: 55.99rem) {
+	.form {
+		gap: var(--space-2);
+		padding-block: var(--space-3);
+	}
+
+	.form h1 {
+		font-size: var(--text-title);
+	}
+
+	.form form {
+		gap: var(--space-2);
+	}
+}
+
+@media (min-width: 56rem) {
+	.page {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+
+	.picture {
+		display: grid;
+		place-items: center;
+		background: var(--rail);
+	}
+
+	.picture img {
+		width: auto;
+		max-width: 100%;
+		height: min(37rem, 90dvh);
+	}
+
+	.form {
+		align-content: center;
+	}
+
+	.form h1 img {
+		display: none;
+	}
+}

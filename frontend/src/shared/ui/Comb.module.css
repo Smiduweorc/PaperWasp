@@ -1,0 +1,75 @@
+.comb svg {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+
+.comb path {
+	stroke-width: 1;
+	transition: fill 300ms;
+}
+
+.hatch {
+	stroke: var(--control);
+}
+
+.waiting {
+	stroke: var(--control);
+}
+
+.done {
+	fill: var(--guide);
+	stroke: var(--guide);
+}
+
+.failed {
+	fill: var(--red);
+	stroke: var(--red);
+}
+
+.stopped {
+	fill: none;
+	stroke: var(--control);
+	stroke-dasharray: 2 2;
+}
+
+/* Without motion the finished comb is simply full. */
+.ripple path[data-wave] {
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: ripple 360ms ease-out;
+}
+
+@keyframes ripple {
+	40% {
+		scale: 0.7;
+	}
+}
+
+.ripple [data-wave="1"] {
+	animation-delay: 50ms;
+}
+
+.ripple [data-wave="2"] {
+	animation-delay: 100ms;
+}
+
+.ripple [data-wave="3"] {
+	animation-delay: 150ms;
+}
+
+.ripple [data-wave="4"] {
+	animation-delay: 200ms;
+}
+
+.ripple [data-wave="5"] {
+	animation-delay: 250ms;
+}
+
+.ripple [data-wave="6"] {
+	animation-delay: 300ms;
+}
+
+.ripple [data-wave="7"] {
+	animation-delay: 350ms;
+}

@@ -1,0 +1,45 @@
+.head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2) var(--space-4);
+	min-height: 2.75rem;
+}
+
+.tabs {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: var(--space-5);
+	border-block-end: 1px solid var(--line);
+}
+
+.tabs a {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+	border-block-end: 3px solid transparent;
+	color: var(--muted);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.tabs a:hover {
+	color: var(--text);
+}
+
+.tabs a[aria-current="page"] {
+	border-color: var(--guide);
+	color: var(--text);
+}
+
+.tabs a:focus-visible {
+	outline-offset: -2px;
+}
+
+@media (max-width: 37.5rem) {
+	.tabs {
+		column-gap: var(--space-4);
+	}
+}

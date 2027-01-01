@@ -1,0 +1,25 @@
+.notices {
+	position: fixed;
+	inset-block-end: calc(var(--space-5) + env(safe-area-inset-bottom));
+	inset-inline: var(--space-4);
+	z-index: var(--layer-notice);
+	display: grid;
+	justify-items: center;
+	pointer-events: none;
+}
+
+.item {
+	padding: var(--space-3) var(--space-4);
+	border-radius: var(--radius);
+	background: var(--ink);
+	color: var(--on-ink);
+	box-shadow: var(--shadow);
+	font-weight: 600;
+	pointer-events: auto;
+}
+
+@media (max-width: 55.99rem) {
+	.notices {
+		inset-block-end: calc(5.5rem + env(safe-area-inset-bottom));
+	}
+}

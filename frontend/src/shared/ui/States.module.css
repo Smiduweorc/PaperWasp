@@ -1,0 +1,55 @@
+.loading {
+	padding-block: var(--space-5);
+	color: var(--muted);
+	animation: appear 0s 300ms both;
+}
+
+.late {
+	padding-block-start: var(--space-4);
+	animation: appear 0s 1200ms both;
+}
+
+@keyframes appear {
+	from {
+		visibility: hidden;
+	}
+}
+
+.empty {
+	display: grid;
+	justify-items: start;
+	gap: var(--space-3);
+	padding-block: var(--space-5);
+}
+
+.failed,
+.notice {
+	display: grid;
+	justify-items: start;
+	gap: var(--space-2);
+	padding: var(--space-3) var(--space-4);
+	border: 1px solid;
+	border-radius: var(--radius-large);
+}
+
+.failed,
+.bad {
+	border-color: var(--red);
+	background: var(--red-soft);
+	color: var(--text);
+}
+
+.care {
+	border-color: var(--amber-fill);
+	background: var(--amber-soft);
+}
+
+.good {
+	border-color: var(--guide);
+	background: var(--guide-soft);
+}
+
+.problem {
+	color: var(--red);
+	font-weight: 600;
+}

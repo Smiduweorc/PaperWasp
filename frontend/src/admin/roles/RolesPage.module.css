@@ -1,0 +1,11 @@
+.target {
+	outline: 2px solid var(--guide);
+	outline-offset: -2px;
+}
+
+.grip {
+	stroke: var(--muted);
+	stroke-width: 3;
+	stroke-linecap: round;
+	cursor: grab;
+}

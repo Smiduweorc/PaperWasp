@@ -1,0 +1,63 @@
+.cell {
+	flex: none;
+	fill: none;
+	stroke-width: 1.5;
+	stroke-linejoin: round;
+	stroke-linecap: round;
+}
+
+.waiting {
+	stroke: var(--muted);
+}
+
+.waiting .mark {
+	stroke-width: 1;
+}
+
+.working {
+	stroke: var(--amber);
+}
+
+.working .shape {
+	fill: var(--amber-soft);
+}
+
+.working .mark {
+	stroke-dasharray: 2 2.5;
+	stroke-width: 2.5;
+	animation: work 900ms linear infinite;
+}
+
+@keyframes work {
+	to {
+		stroke-dashoffset: -9;
+	}
+}
+
+.done {
+	stroke: var(--guide);
+}
+
+.done .mark {
+	stroke-width: 2;
+}
+
+.failed {
+	stroke: var(--red);
+}
+
+.failed .shape {
+	fill: var(--red-soft);
+}
+
+.failed .mark {
+	stroke-width: 2;
+}
+
+.stopped {
+	stroke: var(--muted);
+}
+
+.stopped .shape {
+	stroke-dasharray: 2 2;
+}

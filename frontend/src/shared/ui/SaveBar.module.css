@@ -1,0 +1,30 @@
+.bar {
+	position: sticky;
+	bottom: 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-3);
+	padding: var(--space-3) var(--space-4);
+	border: 1px solid var(--control);
+	border-radius: var(--radius-large);
+	background: var(--raised);
+	box-shadow: var(--shadow);
+}
+
+.bar > p {
+	flex: 1 1 12rem;
+}
+
+.summary {
+	display: block;
+	color: var(--muted);
+	font-size: var(--text-small);
+}
+
+/* Above the bar with the places. */
+@media (max-width: 55.99rem) {
+	.bar {
+		bottom: calc(4rem + env(safe-area-inset-bottom));
+	}
+}

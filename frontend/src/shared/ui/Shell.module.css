@@ -1,0 +1,200 @@
+.shell {
+	min-height: 100dvh;
+}
+
+.skip {
+	position: absolute;
+	inset-block-start: var(--space-2);
+	inset-inline-start: var(--space-2);
+	z-index: var(--layer-notice);
+	padding: var(--space-2) var(--space-3);
+	background: var(--ink);
+	color: var(--on-ink);
+}
+
+.skip:not(:focus) {
+	clip-path: inset(50%);
+}
+
+.rail {
+	--focus: var(--rail-guide);
+	background: var(--rail);
+	color: var(--rail-text);
+}
+
+.brand {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	padding: var(--space-1) var(--space-4);
+	font-size: var(--text-lead);
+	font-weight: 700;
+}
+
+.main {
+	width: 100%;
+	max-width: 92rem;
+	padding: var(--space-5) var(--space-4) var(--space-7);
+}
+
+.main:focus {
+	outline: none;
+}
+
+.place {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	min-height: 2.75rem;
+	margin-inline: var(--space-2);
+	padding: var(--space-2);
+	border-radius: var(--radius-large);
+	color: var(--rail-text);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.place svg {
+	flex: none;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linejoin: round;
+}
+
+.place:hover {
+	color: var(--rail-text);
+	background: var(--rail-raised);
+}
+
+.place:focus-visible {
+	outline-offset: -2px;
+}
+
+.place[aria-current] {
+	background: var(--rail-text);
+	color: var(--rail);
+}
+
+/* The heading is quiet and further out than the places under it. */
+.group {
+	margin-block: var(--space-4);
+}
+
+.group > p {
+	padding: 0 var(--space-4) var(--space-1);
+	color: var(--rail-muted);
+	font-size: 0.75rem;
+	line-height: 1.5;
+}
+
+.group > .place {
+	padding-inline-start: var(--space-4);
+}
+
+.menuButton {
+	min-height: 2.75rem;
+	padding-inline: var(--space-4);
+	border: 1px solid var(--rail-muted);
+	border-radius: var(--radius);
+	background: none;
+	font-weight: 600;
+}
+
+.menu {
+	position: fixed;
+	inset: 3.5rem 0 auto auto;
+	width: min(20rem, 100vw);
+	max-height: calc(100dvh - 3.5rem);
+	overflow: auto;
+	margin: 0;
+	padding: var(--space-2) 0;
+	border: 1px solid var(--rail-line);
+	background: var(--rail);
+	color: var(--rail-text);
+}
+
+@media (max-width: 55.99rem) {
+	.withMenu .brand {
+		flex: 1;
+		min-width: 0;
+		padding-inline-end: 0;
+	}
+
+	.withMenu .places {
+		display: none;
+	}
+
+	.withMenu .rail {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		padding-inline-end: var(--space-3);
+		position: sticky;
+		top: 0;
+		z-index: var(--layer-bar);
+	}
+
+	.withBar .main {
+		padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+	}
+
+	.withBar .places {
+		position: fixed;
+		inset: auto 0 0;
+		z-index: var(--layer-bar);
+		display: grid;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+		padding-bottom: env(safe-area-inset-bottom);
+		border-block-start: 1px solid var(--rail-line);
+		background: var(--rail);
+	}
+
+	.withBar .place {
+		flex-direction: column;
+		justify-content: center;
+		gap: 0.125rem;
+		min-height: 3.25rem;
+		margin: var(--space-1);
+		padding: var(--space-1);
+		font-size: var(--text-small);
+		overflow-wrap: normal;
+	}
+}
+
+@media (min-width: 56rem) {
+	.shell {
+		display: grid;
+		grid-template-columns: 14rem minmax(0, 1fr);
+		/* The rail is one screen high and follows. This fills its column on a longer page. */
+		background: linear-gradient(to right, var(--rail) 14rem, transparent 14rem);
+	}
+
+	.rail {
+		position: sticky;
+		top: 0;
+		display: flex;
+		flex-direction: column;
+		height: 100dvh;
+		overflow: auto;
+	}
+
+	.brand {
+		padding-block: var(--space-4) var(--space-3);
+	}
+
+	.menuButton {
+		display: none;
+	}
+
+	.main {
+		padding: var(--space-5) var(--space-6) var(--space-7);
+	}
+}
+
+@media (max-width: 24rem) {
+	.withMenu .name {
+		font-size: var(--text-small);
+	}
+}

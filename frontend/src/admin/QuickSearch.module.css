@@ -1,0 +1,29 @@
+.results {
+	display: grid;
+	max-height: 50dvh;
+	overflow: auto;
+}
+
+.results:empty::after {
+	content: "Nothing found.";
+	padding-block: var(--space-3);
+}
+
+.results a {
+	padding: var(--space-3);
+	border-block-end: 1px solid var(--line);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.results a:hover {
+	background: var(--sunken);
+}
+
+.results a:focus-visible {
+	outline-offset: -2px;
+}
+
+.results span {
+	font-weight: 400;
+}

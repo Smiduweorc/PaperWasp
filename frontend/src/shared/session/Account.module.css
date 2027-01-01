@@ -1,0 +1,7 @@
+/* Dark on white in both themes: many scanners do not read the reverse. */
+.qr {
+	display: block;
+	width: min(14rem, 100%);
+	background: #ffffff;
+	fill: #000000;
+}

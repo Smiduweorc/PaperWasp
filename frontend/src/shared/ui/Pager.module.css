@@ -1,0 +1,15 @@
+.pager {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2) var(--space-3);
+	padding-top: var(--space-4);
+}
+
+.pager > :first-child {
+	flex: 1 1 10rem;
+}
+
+.size {
+	width: 8rem;
+}

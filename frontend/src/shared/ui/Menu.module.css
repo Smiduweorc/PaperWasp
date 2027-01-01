@@ -1,0 +1,52 @@
+.trigger {
+	min-width: 2.75rem;
+	padding-inline: var(--space-2);
+}
+
+.trigger svg {
+	fill: currentColor;
+}
+
+.list {
+	min-width: 12rem;
+	max-width: calc(100vw - 2rem);
+	padding: var(--space-1);
+	border: 1px solid var(--control);
+	border-radius: var(--radius-large);
+	background: var(--raised);
+	color: var(--text);
+	box-shadow: var(--shadow);
+}
+
+/* The button that opens it is its anchor. Browsers without anchors centre it. */
+@supports (position-area: block-end) {
+	.list {
+		inset: auto;
+		margin: var(--space-1) 0;
+		position-area: block-end span-inline-start;
+		position-try-fallbacks: flip-block, flip-inline;
+	}
+}
+
+.item,
+.dangerItem {
+	display: block;
+	width: 100%;
+	min-height: 2.5rem;
+	padding: var(--space-2) var(--space-3);
+	border: 0;
+	border-radius: var(--radius);
+	background: none;
+	text-align: start;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.dangerItem {
+	color: var(--red);
+}
+
+.item:hover,
+.dangerItem:hover {
+	background: var(--sunken);
+}
