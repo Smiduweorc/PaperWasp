@@ -43,6 +43,7 @@ done
 docker run --detach --name "$name-worker" --network "$name" --read-only \
 	--tmpfs /scratch:uid=10001,gid=10001,mode=700,size=500m --volume "$name-socket:/run/clamav" \
 	--cap-drop ALL --security-opt no-new-privileges --security-opt systempaths=unconfined \
+	--security-opt apparmor=unconfined \
 	--security-opt "seccomp=$worker/seccomp.json" --memory 3g --pids-limit 1024 \
 	--env AMQP_URL=amqp://test:test@rabbitmq --env GATEWAY_URL=http://fake:9000 \
 	--env QUEUE=convert.image --env ALLOW_SINGLE_ISOLATION=true --env SCAN_MAX_BYTES=1000000 \

@@ -54,10 +54,12 @@ x-worker: &worker
   <<: *small
   runtime: ${WORKER_RUNTIME:-runsc}
   # bubblewrap makes a new user namespace for each converter. The profile allows that and
-  # nothing else on top of Docker's own; systempaths lets it mount a /proc of its own.
+  # nothing else on top of Docker's own; systempaths lets it mount a /proc of its own. Docker's
+  # AppArmor profile, which Ubuntu and Debian use, forbids every mount.
   security_opt:
     - no-new-privileges:true
     - systempaths=unconfined
+    - apparmor=unconfined
     - seccomp=../../worker/seccomp.json
   pids_limit: 1024
   networks: [workers]

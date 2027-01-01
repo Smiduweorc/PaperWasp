@@ -13,6 +13,7 @@ CGO_ENABLED=0 go test -c -tags e2e -o "$out/sandbox.test" ./internal/sandbox
 exec docker run --rm --name "paperwasp-e2e-$family" --network none --read-only \
 	--tmpfs /tmp:uid=10001,gid=10001,mode=700,size=200m --tmpfs /scratch:uid=10001,gid=10001,mode=700,size=1500m \
 	--cap-drop ALL --security-opt no-new-privileges --security-opt systempaths=unconfined \
+	--security-opt apparmor=unconfined \
 	--security-opt "seccomp=$worker/seccomp.json" --memory 3g --memory-swap 3g --pids-limit 1024 \
 	--volume "$fixtures:/fixtures:ro" --volume "$out:/out" \
 	--env "FAMILY=$family" --env FIXTURES=/fixtures --env OUT=/out \

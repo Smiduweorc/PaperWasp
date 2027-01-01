@@ -42,6 +42,8 @@ The first start waits until the virus signatures are downloaded.
 
 To try PaperWasp on a machine without gVisor, use `./setup.sh --trial`. Converters are then isolated by bubblewrap only, and the script does not ask for a backup. Use it with harmless files only.
 
+Ubuntu 23.10 and later forbid the user namespaces that bubblewrap needs, and the workers then stop with `the sandbox does not hold`. For a trial there, allow them with `sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0`. This applies to the whole machine until it restarts.
+
 ### The virus scan
 
 ClamAV scans every file before it is converted. Pictures, sound and films go to it in overlapping pieces of 256 MiB, and those over that size are then read as a whole by YARA-X. Documents go to ClamAV as a whole, up to 2000 MiB. The admin panel has the settings for this under Settings.
