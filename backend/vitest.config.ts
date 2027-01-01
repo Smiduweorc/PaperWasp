@@ -9,19 +9,16 @@ export default defineConfig({
 		// Each test migrates a new database, which takes seconds on a busy machine.
 		testTimeout: 30_000,
 		hookTimeout: 60_000,
-		// Tests never touch the docker-compose database - they run against PGlite, an
-		// in-process Postgres. These values only exist to satisfy env validation.
+		// Only for the validation of the environment. Tests use PGlite.
 		env: {
 			NODE_ENV: "test",
 			PORT: "3000",
-			// The logging middleware still runs, it just does not print. Set this to
-			// "debug" when a test fails and you want to see what the server saw.
+			// Set this to "debug" to see what the server logged when a test fails.
 			LOG_LEVEL: "silent",
 			SERVICE_NAME: "paperwasp-test",
 			DATABASE_URL: "postgres://unused:unused@localhost:5432/unused",
 			CORS_ORIGIN: "http://localhost:5173",
-			// A throwaway signing key. It has to be random-looking, not just long -
-			// lacewing's entropy check has no test-mode bypass, which is the point.
+			// A throwaway key. lacewing checks the entropy in tests too, so it has to be random.
 			JWT_SECRET: "KxTa6t5hnM9lWSWZclyiVjcc+E+s7smif8Tvvrorh0TgxU5lzqpu1AsVsQTjMMZb",
 			ACCESS_TOKEN_MINUTES: "15",
 			SESSION_HOURS: "8",

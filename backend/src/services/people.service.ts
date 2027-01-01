@@ -457,7 +457,7 @@ const resetAuthenticatorAction = registerAction({
 	name: "person.reset_authenticator",
 	schema: PersonReasonInput.omit("reason"),
 	needs: () => [{ permission: "people.edit" }],
-	/** Without their authenticator, somebody with power is easier to imitate. */
+	/** Removing an authenticator makes it easier to sign in as this person. */
 	async needsSecondPerson(tx, { userId }) {
 		return holdsProtected(await loadAccess(tx, userId));
 	},

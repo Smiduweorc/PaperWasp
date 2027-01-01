@@ -182,7 +182,7 @@ async function store(
 	return { approvalId: created.id, isNew: true };
 }
 
-/** Otherwise a request waits until somebody happens to look. */
+/** Without this email, a request waits until somebody opens the page. */
 async function mailApprovers(ctx: ServiceCtx, approvalId: string): Promise<void> {
 	const { id: askedById } = requireActor(ctx.actor);
 	const [recent] = await ctx.db

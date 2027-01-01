@@ -7,23 +7,12 @@ import { generateCsrfToken } from "./csrf";
 
 export const ACCESS_COOKIE = "access_token";
 export const REFRESH_COOKIE = "refresh_token";
-/** Not httpOnly - the double-submit CSRF check needs the page to read it. */
+/** Not httpOnly, because the page reads it for the CSRF check. */
 export const CSRF_COOKIE = "csrf_token";
 
 /**
- * The token cookies come from lacewing's buildTokenCookie, where httpOnly,
- * Secure and SameSite are not options but facts: there is no way to emit a
- * weaker cookie, which is why this template has no COOKIE_SECURE switch.
- * JavaScript in the page cannot read the tokens, so an XSS bug cannot walk
- * off with the session - and the React app is never handed a token to lose.
- *
- * Browsers treat http://localhost as a secure context, so Secure cookies
- * work unchanged in dev.
- *
- * COOKIE_DOMAIN is host-only when unset, and config/env.ts says when to set it.
- * The clear path passes the same value: a cookie is identified by name, domain
- * and path together, so a logout that omits the domain expires a cookie the
- * browser does not have.
+ * lacewing's buildTokenCookie always sets httpOnly, Secure and SameSite. A browser finds a cookie
+ * by name, domain and path, so signing out has to use the same domain as signing in.
  */
 const SAME_SITE = env.COOKIE_SAME_SITE === "strict" ? "Strict" : "Lax";
 
@@ -44,7 +33,7 @@ export function cookiesForSession(session: IssuedSession): string[] {
 			domain: env.COOKIE_DOMAIN,
 			maxAgeSeconds: secondsLeft,
 		}),
-		// Not httpOnly, because the page has to read it. On its own it proves nothing.
+		// Not httpOnly, because the page has to read it.
 		stringifySetCookie({
 			name: CSRF_COOKIE,
 			value: generateCsrfToken(),
@@ -58,7 +47,7 @@ export function cookiesForSession(session: IssuedSession): string[] {
 	];
 }
 
-/** Max-Age=0 tells the browser to drop them now, rather than trusting it to forget. */
+/** Max-Age=0 deletes them at once. */
 export function clearedCookies(): string[] {
 	const headers = new Headers();
 	clearTokenCookie(headers, { name: ACCESS_COOKIE, domain: env.COOKIE_DOMAIN });

@@ -116,9 +116,8 @@ async function endingKeys({ db }: ServiceCtx) {
 }
 
 /**
- * What an administrator has to act on, apart from the queues' own numbers. Everybody gets
- * only the parts their permissions cover. It asks for no codes, because it must show up
- * before somebody thinks of looking: it says that something is wrong, never what is inside.
+ * What an administrator has to act on, apart from the queues' own numbers. Everybody gets the parts
+ * their permissions cover. Asks for no codes, so the answer must not contain anything confidential.
  */
 export async function attention(ctx: ServiceCtx) {
 	const { access } = requireActor(ctx.actor);

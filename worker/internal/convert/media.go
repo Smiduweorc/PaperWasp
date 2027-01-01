@@ -12,8 +12,8 @@ import (
 	"strings"
 )
 
-// Naming the demuxer keeps ffmpeg from guessing, so a playlist that names other files is
-// never read as one.
+// Naming the demuxer stops ffmpeg from guessing the format. It could otherwise read a playlist, and
+// open the files it names.
 var demuxers = map[string]string{
 	"mp4": "mov", "mov": "mov", "m4a": "mov",
 	"mkv": "matroska", "webm": "matroska",

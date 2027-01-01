@@ -11,8 +11,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// Nothing a converter needs, and each one has been a way out of a sandbox before. The
-// container's own profile is an allow list and applies as well.
+// No converter needs these, and each has been used to escape a sandbox. The container's own allow
+// list applies as well.
 var deniedCalls = []string{
 	"unshare", "setns", "mount", "umount2", "pivot_root", "chroot",
 	"open_tree", "move_mount", "fsopen", "fsconfig", "fsmount", "fspick", "mount_setattr",

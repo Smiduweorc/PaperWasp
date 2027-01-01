@@ -1,4 +1,4 @@
-# Every alert says what to do; the runbook has the details.
+# The runbook has more about each alert.
 groups:
   - name: paperwasp
     rules:

@@ -50,7 +50,7 @@ async function handle(message: unknown): Promise<void> {
 // Queue "notify": published by dispatchDeliveries. Retries are scheduled in PostgreSQL.
 await broker.declareQueue(NOTIFY_QUEUE, NOTIFY_CONSUMER_TIMEOUT_MS);
 await broker.consume(NOTIFY_QUEUE, (message) => {
-	// Left without an answer, so RabbitMQ gives it to another Notifier when this one is gone.
+	// Not acknowledged, so RabbitMQ gives it to another Notifier when this one stops.
 	if (stopping) return new Promise(() => {});
 
 	const work = handle(message);

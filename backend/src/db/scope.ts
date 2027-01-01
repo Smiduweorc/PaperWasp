@@ -7,9 +7,9 @@ export type Scope = "*" | readonly string[];
 const told = new WeakMap<PoolClient, string>();
 
 /**
- * A view of the pool in which every connection first learns who is asking. PostgreSQL
- * then hides the rows of all other departments (deploy/sql/roles.sql), also from a query
- * that forgot to filter. Drizzle knows a pool by "Pool" in its class name.
+ * A view of the pool that tells each connection who is asking. PostgreSQL then hides the rows of
+ * other departments (deploy/sql/roles.sql), even if a query forgets to filter. Drizzle knows a pool
+ * by "Pool" in its class name.
  */
 export class ScopedPool {
 	readonly #scope: string;

@@ -15,10 +15,7 @@ const adminPage: Plugin = {
 	},
 };
 
-/**
- * Two builds rather than one with two entries: the admin panel has its own address, and the
- * public one must not even hold its files.
- */
+/** Two builds, because the public address must not hold the admin panel's files. */
 export default defineConfig(({ mode }) => {
 	const isAdmin = mode === "admin";
 

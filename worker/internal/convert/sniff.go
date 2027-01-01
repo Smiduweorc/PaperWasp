@@ -179,7 +179,7 @@ func openZip(file io.ReaderAt, size int64) (*zip.Reader, error) {
 	if len(archive.File) > zipEntriesMax {
 		return nil, fmt.Errorf("%w: %d files inside", errInvalid, len(archive.File))
 	}
-	// A lying header changes nothing: the memory and disk limits hold regardless.
+	// A wrong size in the header does no harm, because the memory and disk limits still hold.
 	unpacked := uint64(0)
 	for _, entry := range archive.File {
 		unpacked += min(entry.UncompressedSize64, zipUnpackedMax)

@@ -7,11 +7,7 @@ import { type Scope, ScopedPool } from "./scope";
 
 export type Database = NodePgDatabase<typeof schema>;
 
-/**
- * Nothing connects at import time - `pg` only opens a socket on the first query.
- * The app builds its database in `src/index.ts` and passes it down, which is what
- * lets the tests swap in PGlite without touching a real server.
- */
+/** `pg` connects on the first query, so nothing connects at import time. */
 export function createDatabase(
 	connectionString: string,
 	log: Pick<Logger, "warn">,
@@ -20,8 +16,7 @@ export function createDatabase(
 	const pool = new Pool({
 		connectionString,
 		max: connections,
-		// pg waits forever by default. A request that cannot get a connection should fail
-		// while its caller is still there.
+		// pg waits forever by default. A request should fail while its caller is still there.
 		connectionTimeoutMillis: 5_000,
 		// Postgres cancels the query itself; the second limit is for a server that is gone.
 		statement_timeout: 10_000,
@@ -39,13 +34,7 @@ export function createDatabase(
 	return { db: scoped([]), pool, scoped };
 }
 
-/**
- * One round trip, for the readiness probe. Lives here rather than in the router
- * that calls it because the routers are transport: they translate a request into
- * a service call and a result into a response, and a query written into one is
- * the first of many. The services own the queries that mean something; this is
- * the one that means nothing except "the pool can reach Postgres".
- */
+/** For the readiness probe. */
 export async function pingDatabase(db: Database): Promise<void> {
 	await db.execute(sql`select 1`);
 }

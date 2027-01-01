@@ -5,14 +5,12 @@ import type { Logger } from "../lib/logger";
 import type { ErrorBody } from "../openapi/schemas";
 
 /**
- * One body for every error Elysia answers, `{ error: { code, message, requestId } }`: the
- * twin of tRPC's `observe` middleware. What the caller got wrong
- * keeps its message; anything else is a bug, logged with its stack and answered with a fixed
- * string and the request id to quote.
+ * Answers every error as `{ error: { code, message, requestId } }`, as `observe` does for tRPC. An
+ * unexpected error is logged with its stack, and the caller gets a fixed message.
  *
- * The app uses it before any route, since an Elysia hook reaches only what is registered
- * after it. The tRPC mount answers its own errors. Unnamed, because it holds a logger and
- * Elysia dedupes named plugins: a second app would log to the first one's.
+ * Use it before any route, because an Elysia hook reaches only what is registered after it.
+ * Unnamed, because Elysia runs a named plugin once, and a second app would log to the first one's
+ * logger.
  */
 export function httpErrors(root: Logger) {
 	return new Elysia()
@@ -39,11 +37,10 @@ export function httpErrors(root: Logger) {
 }
 
 /**
- * What the caller may be told about an error, or undefined when that is nothing.
+ * What the caller may be told about an error, or undefined.
  *
- * Narrow on the class, never on Elysia's `code`: Elysia takes `code` from the error's own
- * property when it has one, so an AppError and an unmatched route are both "NOT_FOUND", and
- * a database driver's error arrives under whatever code the driver chose.
+ * Checks the class, because Elysia copies `code` from the error itself: an AppError and an
+ * unmatched route are both "NOT_FOUND", and a database driver sets its own codes.
  */
 function rejectionOf(error: unknown): { code: ErrorCode; message: string } | undefined {
 	// An AppError coded INTERNAL is flattened, as tRPC's errorFormatter flattens it.
@@ -68,9 +65,8 @@ function rejectionOf(error: unknown): { code: ErrorCode; message: string } | und
 }
 
 /**
- * A Standard Schema issue's message has no field name in it ("must be non-empty"); arktype
- * prefixes the path only in its `summary`, which is what parseInput sends. Prefixing it here
- * gives REST the same line, and a client can tell which field was wrong.
+ * arktype puts the field's name only in its `summary`, which parseInput sends. This gives REST the
+ * same line.
  */
 function issueLine(issue: { path: string; message: string }): string {
 	return issue.path === "root" ? issue.message : `${issue.path} ${issue.message}`;

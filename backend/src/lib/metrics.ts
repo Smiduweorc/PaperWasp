@@ -108,7 +108,7 @@ async function linesOf(name: Name, log: Pick<Logger, "warn">): Promise<string> {
 
 		return [...counted, ...now].join("") + histogramLines(name);
 	} catch (err) {
-		// Left out rather than 0, which would look healthy. An alert notices what is absent.
+		// Left out when unknown, because 0 would look healthy. An alert covers a missing value.
 		log.warn({ event: "metrics.unreadable", metric: name, err }, "a metric cannot be read");
 
 		return "";

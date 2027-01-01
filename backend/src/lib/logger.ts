@@ -6,11 +6,8 @@ import { env } from "../config/env";
 export type { Logger };
 
 /**
- * Fields that must never reach the logs, at any nesting depth we actually use.
- *
- * This is a safety net, not a licence to log secrets: pino only redacts the paths listed
- * here, so `log.info({ user })` with a new secret-bearing field would still spill. Prefer
- * logging ids over objects.
+ * pino redacts only the paths listed here. Log ids and not objects, because a new secret field
+ * would be printed.
  */
 const REDACT = [
 	"password",
@@ -32,9 +29,8 @@ const REDACT = [
 ];
 
 /**
- * Drizzle puts the query's parameters in the error message, and tRPC copies that message
- * into its own error: emails and password hashes would land in the log. Only the SQL and
- * what Postgres said about it are kept.
+ * Drizzle puts a query's parameters in the error message, and tRPC copies it: emails and hashes
+ * would be logged. Keeps only the SQL and what Postgres said.
  */
 export function serializeError(error: Error): unknown {
 	for (let cause: unknown = error; cause instanceof Error; cause = cause.cause) {
@@ -49,13 +45,7 @@ export function serializeError(error: Error): unknown {
 }
 
 /**
- * NDJSON on stdout - one object per line, which is what every log shipper wants and what
- * `docker logs` will hand them. In development that is unreadable, so it goes through
- * pino-pretty instead.
- *
- * The pretty transport runs on a worker thread. That is fine under Bun and under Node,
- * but it is deliberately off outside development: it costs a thread, and production
- * wants the raw JSON anyway.
+ * One JSON object per line on stdout. Development uses pino-pretty, which takes one more thread.
  */
 export const logger: Logger = pino({
 	level: env.LOG_LEVEL,
@@ -77,11 +67,8 @@ export const logger: Logger = pino({
 });
 
 /**
- * One id per request, carried through every log line that request produces.
- *
- * An id arriving in `x-request-id` is trusted and reused, so a trace survives the hop
- * from a gateway or another service. It is length-capped because it is attacker-supplied
- * and ends up in your log storage.
+ * Reuses the caller's `x-request-id`, so that a trace continues through a gateway. The length is
+ * limited because callers choose the value.
  */
 export function requestIdFrom(inbound: string | null | undefined): string {
 	if (inbound && inbound.length > 0 && inbound.length <= 200) {

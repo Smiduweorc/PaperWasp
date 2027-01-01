@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { trpc } from "../api/client";
 import type { Me } from "./session";
 
-/** Hides what the server would refuse. The server alone decides. */
+/** Hides what the server would refuse. */
 export const mayHere = (me: Me, permission: Permission, departmentId: string): boolean =>
 	(
 		me.departments.find(({ id }) => id === departmentId)?.permissions as

@@ -37,8 +37,8 @@ type Rules struct {
 	Own bool
 }
 
-// Compile reads the built-in rules and those in ownFolder, if it is not empty. The result
-// goes into folder. A mistake in a rule is an error, so that it is not simply missing later.
+// Compile writes the built-in rules and those in ownFolder, if it is not empty, to folder. A
+// mistake in a rule is an error.
 func Compile(ctx context.Context, folder, ownFolder string) (*Rules, error) {
 	rules := &Rules{compiled: filepath.Join(folder, "rules.yarc"), Own: ownFolder != ""}
 	arguments := []string{"compile", "--output", rules.compiled, builtInRules}

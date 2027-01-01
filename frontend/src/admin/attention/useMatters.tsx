@@ -29,7 +29,7 @@ const LONG_WAIT_S = 5 * 60;
 
 type Overview = inferOutput<typeof trpc.operation.overview>;
 
-/** Messages are lost for good, so this comes before everything that only waits. */
+/** These messages are lost, so they come before anything that only waits. */
 function webhookMatters(overview: Overview, mayOpenDepartments: boolean): Matter[] {
 	const { failingEndpoints: failing, failingDepartments } = overview;
 	const [first] = failingDepartments;

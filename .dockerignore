@@ -1,12 +1,10 @@
-# The build context is the template root, and the runtime stage copies backend/ wholesale.
-# Anything not listed here ends up baked into the image. A pattern without **/ matches at
-# the root only, so it would let backend/.env through.
+# The image copies backend/ whole, so anything not listed here ends up in it. A pattern without **/
+# matches at the root only, and would let backend/.env through.
 
-# Installed inside the image, for the image's platform. A host node_modules - carrying
-# native binaries built for the wrong libc - must never be copied over that.
+# Installed inside the image. The ones here can hold binaries for another libc.
 **/node_modules/
 
-# Stale local build output. The container runs from src/.
+# Old local builds.
 **/dist/
 **/*.tsbuildinfo
 
@@ -21,7 +19,7 @@
 **/coverage/
 **/*.log
 
-# Tests and tooling config: none of it runs in production.
+# Tests and tooling, which production does not run.
 **/*.test.ts
 backend/src/test/
 README.md

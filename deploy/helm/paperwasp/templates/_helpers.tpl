@@ -67,7 +67,7 @@ imagePullSecrets: {{ toYaml . | nindent 2 }}
 - { name: EGRESS_PROXY_URL, value: "http://{{ .root.Release.Name }}-egress:4750" }
 {{- end }}
 {{- /* Every process checks all settings when it starts, also those it does not use. These
-stand in for what a process is deliberately not given. */}}
+stand in for the secrets that a process does not get. */}}
 {{- range $setting, $users := dict
   "AMQP_URL" (list "api" "gateway" "dispatcher" "notifier")
   "SMTP_URL" (list "api" "admin")

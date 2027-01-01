@@ -68,10 +68,8 @@ export async function checkTokenConfig(): Promise<void> {
 type TokenRejection = JWTErrorCode | "UNEXPECTED_CLAIMS";
 
 /**
- * Who a token belongs to, or null when it is refused. The reason goes to the log only, so
- * a client cannot probe which check it failed.
- *
- * `readToken` runs in here because parseBearer refuses with a JWTError too.
+ * Who a token belongs to, or null when it is refused. Only the log says why, so a client cannot
+ * find out which check failed. `readToken` runs in here because parseBearer also throws a JWTError.
  */
 export async function verifyAccessToken(
 	db: Database,

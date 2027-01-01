@@ -48,7 +48,7 @@ export function createContextFactory({
 			resHeaders,
 			...auth,
 			requestId,
-			// The id, not the email: logs are copied and kept.
+			// The id and not the email, because logs are copied and kept.
 			log: auth.actor ? log.child({ userId: auth.actor.id }) : log,
 		};
 	};

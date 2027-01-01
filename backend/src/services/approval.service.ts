@@ -145,7 +145,7 @@ async function decide(
 	return decided;
 }
 
-/** Runs exactly the stored input. Null when the person who asked may no longer do it. */
+/** Runs the stored input. Null when the person who asked may no longer do it. */
 async function runForRequester(
 	tx: Transaction,
 	ctx: ServiceCtx,

@@ -1,9 +1,8 @@
 import { type Type, type } from "arktype";
 
 /**
- * Services throw these and know nothing about tRPC or REST; each translates the code into
- * its own status. Anything that is not an AppError is a bug: logged in full, and answered
- * with nothing but a request id.
+ * What services throw. tRPC and REST each translate the code into a status. Any other error is a
+ * bug: it is logged in full, and the caller gets only a request id.
  */
 export type ErrorCode =
 	| "BAD_REQUEST"
@@ -16,10 +15,7 @@ export type ErrorCode =
 	| "UNAVAILABLE"
 	| "INTERNAL";
 
-/**
- * The HTTP status the REST twins answer each code with: the same ones tRPC uses for the
- * same AppError, so the two never disagree. See rest/errors.ts.
- */
+/** The status tRPC uses for the same code. */
 export const HTTP_STATUS: Record<ErrorCode, number> = {
 	BAD_REQUEST: 400,
 	UNAUTHORIZED: 401,
@@ -57,8 +53,8 @@ export function parseInput<T extends Type>(schema: T, input: unknown): T["infer"
 const UNIQUE_VIOLATION = "23505";
 
 /**
- * Inserting and catching this beats looking first: two requests can both look and find
- * nothing. Drizzle wraps driver errors, so the code can sit a level or two down.
+ * Insert and catch this. Two requests that look first can both find nothing. Drizzle wraps driver
+ * errors, so the code can be a level or two down.
  */
 export function isUniqueViolation(error: unknown): boolean {
 	let current: unknown = error;

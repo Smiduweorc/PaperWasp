@@ -1,4 +1,4 @@
-/** Every fixed advisory lock, in one place, because two with the same number block each other. */
+/** All fixed advisory locks. Two with the same number would block each other. */
 export const LOCKS = {
 	/** Everything that changes who may do what. */
 	access: 7_001,

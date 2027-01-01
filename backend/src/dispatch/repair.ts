@@ -58,8 +58,8 @@ export async function repairTasks(db: Database): Promise<number> {
 	const { unclaimed, silent } = await lostTasks(db);
 
 	for (const { id } of unclaimed) {
-		// Not an attempt that went wrong: nobody started it. The old message is void, and the
-		// task keeps its place, in case all workers were only busy.
+		// Nobody started it, so it does not count as an attempt. The old message is void, and the
+		// task keeps its place.
 		await db
 			.update(tasks)
 			.set({ status: "waiting", tokenHash: null })

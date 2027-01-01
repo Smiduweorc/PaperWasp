@@ -66,7 +66,7 @@ function Columns({ points, slot, xOf, yOf }: { points: readonly Point[] } & Geom
 	});
 }
 
-/** Days without a measurement leave a gap instead of a made-up line. */
+/** Days without a measurement leave a gap. */
 function Area({ points, slot, xOf, yOf }: { points: readonly Point[] } & Geometry) {
 	const runs: { x: number; y: number }[][] = [[]];
 	points.forEach(({ values: [value] }, index) => {

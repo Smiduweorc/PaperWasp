@@ -1,4 +1,4 @@
-/** Drawn from the comb cell. Always beside the word, never instead of it. */
+/** Drawn from the comb cell. Always with the word beside it. */
 const SHAPES = {
 	convert: "M5.5 1.5h9L19 9l-4.5 7.5h-9L1 9zM10 5v7M7 9l3 3 3-3",
 	history: "M5.5 1.5h9L19 9l-4.5 7.5h-9L1 9zM10 5v4.5h3.5",

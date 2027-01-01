@@ -36,7 +36,7 @@ export const LEASE_MS = 60_000;
 const HEARTBEAT_SECONDS = 15;
 const GIB = 1024 ** 3;
 
-/** Generous for honest files, and an end for the others. */
+/** More than any normal file takes. Stops a file that would run for ever. */
 const LIMITS: Record<string, { seconds: number; memoryBytes: number; outputBytes: number }> = {
 	"convert.image": { seconds: 300, memoryBytes: 2 * GIB, outputBytes: GIB },
 	"convert.document": { seconds: 600, memoryBytes: 2 * GIB, outputBytes: 2 * GIB },

@@ -1,3 +1,2 @@
-// Its own module so src/openapi can name the REST paths without importing the routes,
-// which reach config/env through the services.
+// A module of its own, because the document and the response check use it too.
 export const REST_PREFIX = "/api/v1";

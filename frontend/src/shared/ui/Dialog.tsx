@@ -60,7 +60,7 @@ export function Dialog({ title, onClose, asksForCodes, children }: Props) {
 	);
 }
 
-/** The buttons under a form in a dialog. The way out comes last, next to the thumb. */
+/** The buttons under a form in a dialog. The one that closes it comes last. */
 export function DialogActions({ children }: { children: ReactNode }) {
 	return <div className={styles.actions}>{children}</div>;
 }

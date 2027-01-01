@@ -14,7 +14,7 @@ import { Split } from "../../shared/ui/Split";
 import { Empty, Loaded } from "../../shared/ui/States";
 import { Guard } from "../Guard";
 
-/** Below this many, a search is one more thing to look past. */
+/** A shorter list needs no search. */
 const SEARCH_FROM = 12;
 
 function NewDepartment({ onClose }: { onClose: () => void }) {

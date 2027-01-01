@@ -198,7 +198,7 @@ const configured = verifierFrom(env);
 /** Enough to say "too many". */
 const UNSEALED_COUNT_LIMIT = 100_000;
 
-/** How far the seals have come. Without a sealer, events only pile up here. */
+/** How many events are sealed, and how many wait. Without a sealer they all wait. */
 export async function auditState(ctx: ServiceCtx) {
 	await authorize(ctx, "audit.view_all");
 

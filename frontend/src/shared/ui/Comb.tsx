@@ -6,7 +6,7 @@ interface Props {
 	counts: CombCounts;
 	label: string;
 	isRunning: boolean;
-	/** Set when it finished in front of the person: one short ripple. */
+	/** Set when it finished while the page was open: plays one short ripple. */
 	hasJustFinished?: boolean;
 }
 

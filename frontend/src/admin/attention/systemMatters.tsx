@@ -14,7 +14,7 @@ export type Attention = inferOutput<typeof trpc.operation.attention>;
 
 const duration = (seconds: number) => formatDuration(seconds * 1000);
 
-/** Nothing gets converted, or the promises about deletion and the trail are broken. */
+/** Nothing gets converted, files are not deleted on time, or events are not sealed. */
 export function brokenMatters(attention: Attention, me: Me): Matter[] {
 	const { queuesWithoutWorker, unsealedSeconds, overdueSeconds } = attention;
 	const matters = queuesWithoutWorker.map(

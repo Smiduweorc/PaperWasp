@@ -83,7 +83,7 @@ async function renewSession(
 	entry: AuditEntry,
 	proof: Partial<Proof> = {},
 ): Promise<IssuedSession> {
-	// If an administrator has just ended this session, it must not grow a successor.
+	// An administrator may have ended this session a moment ago. Then it gets no new one.
 	const [live] = await tx
 		.select({ id: sessions.id })
 		.from(sessions)

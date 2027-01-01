@@ -7,10 +7,10 @@ import { Problem } from "./States";
 
 interface Props<Result> {
 	title: string;
-	/** Names the act, as in "Delete file". Never only "OK". */
+	/** Names the action, as in "Delete file", and not "OK". */
 	action: string;
 	isDangerous?: boolean;
-	/** Most acts of administration are recorded with a reason. */
+	/** Most administrative actions are recorded with a reason. */
 	asksReason?: boolean;
 	done?: string | ((result: Result) => string | undefined);
 	run: (reason: string) => Promise<Result>;

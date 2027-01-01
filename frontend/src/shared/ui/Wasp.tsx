@@ -4,7 +4,7 @@ const CELL = "M8 0h16l8 14-8 14H8L0 14z";
 /** Where each cell starts, from the left. */
 const COLUMNS = [4, 29, 54, 79, 104, 129, 154];
 
-/** Drawn after the logo. `line` is what it says: lowercase, short, never about an error. */
+/** Drawn after the logo. `line` is its speech: lower case, short, never about an error. */
 export function Wasp({ line }: { line?: string | undefined }) {
 	return (
 		<figure className={styles.wasp}>

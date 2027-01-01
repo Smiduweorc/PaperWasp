@@ -1,15 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
- * COOKIE_DOMAIN has to reach every cookie a session is made of, the
- * script-readable CSRF one included, and the logout has to name the same domain
- * the login used. Miss the CSRF cookie and the double-submit check fails for a
- * reason no error mentions: script on the app host cannot read a cookie the API
- * host scoped to itself, so the header it echoes back is never sent. Miss it on
- * the way out and logout expires a cookie the browser does not have.
- *
- * config/env.ts reads the environment once, at import, so each case re-imports
- * the module under a different one.
+ * COOKIE_DOMAIN has to be on every cookie, and signing out has to use the same one. config/env.ts
+ * reads the environment at import, so each case imports the module again.
  */
 async function cookiesWith(domain: string): Promise<{
 	set: string[];

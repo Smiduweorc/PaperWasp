@@ -33,7 +33,7 @@
 	stroke-dasharray: 2 2;
 }
 
-/* Without motion the finished comb is simply full. */
+/* With reduced motion, the finished comb is shown full at once. */
 .ripple path[data-wave] {
 	transform-box: fill-box;
 	transform-origin: center;

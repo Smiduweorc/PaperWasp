@@ -76,7 +76,6 @@
 	color: var(--rail);
 }
 
-/* The heading is quiet and further out than the places under it. */
 .group {
 	margin-block: var(--space-4);
 }

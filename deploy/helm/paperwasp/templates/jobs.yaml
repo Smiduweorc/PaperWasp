@@ -8,7 +8,7 @@
 {{- range $name, $command := $jobs }}
 {{- $here := dict "root" $ "name" $name "image" "backend" }}
 ---
-# Runs before an install and before every upgrade. If it fails, nothing else changes.
+# Runs before an install and before every upgrade. If it fails, the release is not changed.
 apiVersion: batch/v1
 kind: Job
 metadata:

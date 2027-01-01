@@ -8,7 +8,7 @@ import { CONFIRMED_FOR_MS } from "./lifetimes";
 import { type Access, can, type Permission, PROTECTED_PERMISSIONS } from "./permissions";
 import type { Transaction } from "./revocation";
 
-/** A stolen or forgotten session is not enough for this: it needs a code typed just now. */
+/** Needs codes entered a few minutes ago, because a session can be stolen or left open. */
 export function requireRecentCode(actor: Actor): void {
 	if (!isRecent(actor.emailCodeAt) && !isRecent(actor.authenticatorAt)) {
 		throw new AppError("CONFIRMATION_REQUIRED", "Confirm with a code first.");
@@ -24,7 +24,7 @@ export function requireActor(actor: Actor | null): Actor {
 export const isRecent = (at: Date | null): boolean =>
 	at !== null && Date.now() - at.getTime() < CONFIRMED_FOR_MS;
 
-/** Refusals are recorded, so that somebody trying doors shows up in the audit trail. */
+/** Refusals are recorded, so that the audit trail shows repeated attempts. */
 export async function refuse(ctx: ServiceCtx, action: string, why: string): Promise<never> {
 	await writeAudit(ctx.db, ctx, { action, result: "refused", detail: { why } });
 

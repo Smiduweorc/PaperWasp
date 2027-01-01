@@ -19,15 +19,9 @@ const TRPC_CODE: Record<ErrorCode, TRPCError["code"]> = {
 
 const t = initTRPC.context<Context>().create({
 	/**
-	 * What the client is allowed to be told.
-	 *
-	 * tRPC's default is to pass a thrown error's message straight through - so an
-	 * unhandled Postgres error reaches an anonymous caller as the failing SQL, its
-	 * parameters and a stack trace. Internal errors are therefore flattened to a fixed
-	 * string here, and the stack is stripped from every response.
-	 *
-	 * The real error is not lost: it is logged in full, against the same requestId that is
-	 * handed back to the caller, so a support ticket maps onto exactly one log line.
+	 * tRPC would send a thrown error's message and stack to the client, such as the SQL of a failed
+	 * query. Internal errors get a fixed message here. The log has the full error under the same
+	 * request id.
 	 */
 	errorFormatter({ shape, error, ctx }) {
 		const isInternal = error.code === "INTERNAL_SERVER_ERROR";
@@ -61,13 +55,8 @@ function statusOf(result: { ok: true } | { ok: false; error: TRPCError }): numbe
 }
 
 /**
- * One line per procedure call, and the translation of AppError into a tRPC code.
- *
- * Without the mapping tRPC would wrap anything it does not recognise as a 500, so "you
- * are not an admin" would reach the client as an internal error instead of a 403.
- *
- * Note the two log levels: an AppError is the system working (a 403 is not an incident),
- * so it is logged at info. Anything else is a bug, and gets the stack at error.
+ * Logs each procedure call, and translates an AppError into a tRPC code. tRPC would answer it with
+ * 500. An AppError is logged at info without a stack, any other error at error with one.
  */
 const observe = t.middleware(async ({ ctx, next, path, type }) => {
 	const startedAt = performance.now();
@@ -94,8 +83,7 @@ const observe = t.middleware(async ({ ctx, next, path, type }) => {
 	if (error.code === "INTERNAL_SERVER_ERROR") {
 		ctx.log.error({ procedure: path, type, durationMs, err: cause ?? error }, "trpc failed");
 	} else {
-		// Input that failed validation lands here, as do the guards below: expected, and
-		// not worth a stack.
+		// Input that failed validation ends here too, like the guards below.
 		ctx.log.info({ procedure: path, type, durationMs, code: error.code }, "trpc rejected");
 	}
 
@@ -103,14 +91,8 @@ const observe = t.middleware(async ({ ctx, next, path, type }) => {
 });
 
 /**
- * Double-submit CSRF, applied exactly where the attack exists: mutations
- * whose caller was authenticated by a cookie. A cross-site page can make the
- * browser send our cookies, but it cannot read them - so it can never echo
- * the csrf_token cookie back in the x-csrf-token header.
- *
- * Bearer-authenticated calls are exempt (attaching the header proves the
- * caller could read the token, which a cross-site page cannot). Queries change nothing,
- * and SameSite already keeps their cookies same-origin.
+ * The CSRF check, for mutations of a caller who was authenticated by a cookie. A bearer header is
+ * exempt: another site's page cannot set it.
  */
 const csrfGuard = t.middleware(({ ctx, type, next }) => {
 	if (
@@ -126,13 +108,10 @@ const csrfGuard = t.middleware(({ ctx, type, next }) => {
 	return next();
 });
 
-/** Anonymous callers welcome. */
+/** Also for anonymous callers. */
 export const publicProcedure = t.procedure.use(observe).use(csrfGuard);
 
-/**
- * Requires a signed-in caller, and narrows `ctx.actor` from `Actor | null` to `Actor` - so
- * inside a protected procedure the type system stops you from forgetting the check.
- */
+/** Requires a signed-in caller, and narrows `ctx.actor` to `Actor`. */
 export const protectedProcedure = publicProcedure.use(({ ctx, next }) => {
 	if (!ctx.actor) {
 		throw new TRPCError({ code: "UNAUTHORIZED", message: "You must be signed in" });

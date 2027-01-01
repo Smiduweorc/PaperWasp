@@ -1,19 +1,14 @@
 import { type } from "arktype";
 
 /**
- * Two RFC 1123 labels or more. A single label ("localhost", a container name)
- * cannot work: a Domain attribute has to be a suffix of the request host, and
- * browsers drop a cookie whose Domain is not.
+ * Two RFC 1123 labels or more. Browsers drop a cookie whose Domain is a single label, such as
+ * "localhost".
  */
 const CookieDomain = type(/^(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/i).describe(
 	'a bare parent domain like "example.com": no scheme, no port, no path, at least two labels (leave COOKIE_DOMAIN unset on localhost or where one host serves everything)',
 );
 
-/**
- * No "none": a cross-site token cookie is the thing CSRF exploits. The
- * description names the way out, because a frontend on a different registrable
- * domain is what sends people looking for "none" in the first place.
- */
+/** No "none", which would send the token cookies with requests from other sites. */
 const SameSite = type("'lax' | 'strict'").describe(
 	'"lax" or "strict" (a frontend on a different registrable domain has to reach this API through one shared origin, for instance a reverse proxy mounting /trpc under the app\'s domain)',
 );
@@ -35,10 +30,8 @@ const Env = type({
 	DATABASE_URL: "string > 0",
 	CORS_ORIGIN: "string > 0",
 
-	// 32 characters is only the first gate. lacewing entropy-checks the secret
-	// when it imports the key: a human-chosen passphrase - even a long one -
-	// throws ENTROPY_CHECK_FAILED and the app refuses to boot. Generate one with
-	//   openssl rand -base64 48
+	// lacewing also checks the entropy, so a passphrase stops the start, even a long one. Make one
+	// with: openssl rand -base64 48
 	"JWT_SECRET?": "string >= 32",
 	// lacewing refuses to sign access tokens that live longer than an hour.
 	ACCESS_TOKEN_MINUTES: "1 <= number.integer <= 60",
@@ -49,8 +42,8 @@ const Env = type({
 	SMTP_URL: "string.url",
 	AMQP_URL: "string.url",
 	S3_ENDPOINT: "string.url",
-	// The address browsers and API clients reach. A name of its own, so that a file can
-	// never run script in the web app.
+	// The address browsers and API clients reach. Use another host than the web app, so that a file
+	// can never run script in it.
 	S3_PUBLIC_ENDPOINT: "string.url",
 	S3_WORKER_ENDPOINT: "string.url",
 	S3_REGION: "string > 0",
@@ -87,27 +80,16 @@ const Env = type({
 	// which has its own list.
 	WEBHOOK_ALLOWED_HOSTS: "string[]",
 	MAIL_FROM: "string > 0",
-	// `iss`/`aud` are pinned at verification; a token minted for another
-	// deployment fails here regardless of its signature.
+	// Checked in every token, so one from another deployment is refused.
 	JWT_ISSUER: "string > 0",
 	JWT_AUDIENCE: "string > 0",
 
-	// No COOKIE_SECURE switch: every cookie this app sets is Secure,
-	// unconditionally (lacewing will not emit anything weaker, and the CSRF
-	// cookie matches it). http://localhost counts as a secure context, so dev
-	// works; anything non-local must be https. "none" is likewise not an
-	// option - cross-site token cookies are how CSRF happens.
+	// Every cookie is Secure. Browsers accept that on http://localhost; any other host needs https.
 	COOKIE_SAME_SITE: SameSite,
-	// Unset leaves the cookies host-only: only the host that set them gets them
-	// back, which is what localhost and one hostname serving both halves want.
-	// Split the app and the API across app.example.com and api.example.com and
-	// the CSRF cookie breaks first - http/cookies.ts leaves it readable by
-	// script so the page can echo it back as a header, and script on the app
-	// host cannot read a cookie the API host scoped to itself, so the header is
-	// never sent and every mutation comes back a CSRF failure.
-	// COOKIE_DOMAIN=example.com scopes all three cookies to the shared parent,
-	// at the price of reaching every subdomain under it - and the CSRF cookie
-	// is the one a neighbouring subdomain can read as well.
+	// Unset, only the host that set the cookies gets them back. When the app and the API have
+	// different hosts, set the domain they share, such as example.com. Without it the page cannot
+	// read the CSRF cookie, and every mutation fails. All subdomains then get the cookies and can
+	// read the CSRF one.
 	"COOKIE_DOMAIN?": CookieDomain,
 });
 
@@ -122,8 +104,7 @@ const webUrl = devDefault("WEB_URL", "http://localhost:5173");
 /** An optional variable. Empty, as in .env.example, counts as not set. */
 const given = (name: string) => (process.env[name] ? { [name]: process.env[name] } : {});
 
-// Defaults are applied before validation so the schema stays a plain shape check -
-// no morphs, no surprises about whether a default is validated as input or output.
+// Defaults are filled in before validation, so the schema only checks.
 const result = Env({
 	...given("AUDIT_S3_ENDPOINT"),
 	AUDIT_S3_REGION: process.env.AUDIT_S3_REGION || "us-east-1",
@@ -173,9 +154,8 @@ const result = Env({
 	JWT_ISSUER: devDefault("JWT_ISSUER", "http://localhost:3000"),
 	JWT_AUDIENCE: devDefault("JWT_AUDIENCE", "http://localhost:3000/trpc"),
 	COOKIE_SAME_SITE: process.env.COOKIE_SAME_SITE ?? "lax",
-	// Absent rather than "", because absent is what leaves the cookies
-	// host-only. RFC 6265 reads ".example.com" and "example.com" alike, so the
-	// dot is stripped above and the pattern has one shape to accept.
+	// Left out when empty, which keeps the cookies host-only. RFC 6265 ignores the leading dot,
+	// which is removed above.
 	...(cookieDomain ? { COOKIE_DOMAIN: cookieDomain } : {}),
 });
 
@@ -189,8 +169,7 @@ export const env = result;
 export type Env = typeof env;
 
 /**
- * For secrets that only some processes get. The worker gateway and the Dispatcher run
- * without them, so that a break-in there does not give away sign-ins.
+ * For secrets that only some processes get. The worker gateway and the Dispatcher run without them.
  */
 export function requireEnv(name: "JWT_SECRET" | "SECRET_KEY"): string {
 	const value = env[name];

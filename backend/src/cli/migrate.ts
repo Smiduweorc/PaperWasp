@@ -6,8 +6,8 @@ import { LOCKS } from "../lib/locks";
 import { logger } from "../lib/logger";
 
 /**
- * Applies the migrations that are missing. drizzle-kit does the same, but it is a
- * development tool and not in the image. DATABASE_URL must be the owner's.
+ * Applies the missing migrations, because drizzle-kit is not in the image. DATABASE_URL must be the
+ * owner's.
  */
 const client = new Client({ connectionString: env.DATABASE_URL });
 

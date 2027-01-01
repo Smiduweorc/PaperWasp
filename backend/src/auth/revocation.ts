@@ -18,14 +18,13 @@ const withLeeway = (expiry: Date) =>
 	new Date(expiry.getTime() + ACCESS_TOKEN_LEEWAY_SECONDS * 1000);
 
 /**
- * lacewing calls this for every token whose signature and claims are good, and refuses the
- * token when it throws. In PostgreSQL rather than lacewing's MemoryRevocationStore, because
- * every copy of the API has to refuse the same tokens, also after a restart.
+ * lacewing calls this for every valid token and refuses the token when it throws. Kept in
+ * PostgreSQL, so that every copy of the API refuses the same tokens, also after a restart.
  */
 export function revocationStore(db: Database): RevocationStore {
 	return {
 		async isRevoked({ jti, sid }) {
-			// Every token we sign has both. One without them is not ours to vouch for.
+			// Every token we sign has both.
 			if (!jti || !sid) return true;
 
 			const [row] = await db
