@@ -56,7 +56,7 @@ The files listed in `.shared-files` come from [black-garden-ants](https://github
 
 ## License
 
-[ISC](LICENSE)
+[ISC](LICENSE). [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) has the licences of the packages in the web apps, and `worker/THIRD_PARTY_NOTICES` those in the worker. After changing dependencies, run `bun run notices`.
 
 ## Lore
 

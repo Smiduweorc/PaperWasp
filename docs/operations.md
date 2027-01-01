@@ -360,4 +360,4 @@ PaperWasp is ISC. The images contain programs with other licences. If you give t
 - All workers contain YARA-X (BSD 3-clause).
 - `worker-image`: libvips (LGPL 2.1 or later) and the libraries for HEIF, which contain patented methods in some countries.
 
-Debian's packages keep their licence texts in `/usr/share/doc`. This list is not legal advice.
+Debian's packages keep their licence texts in `/usr/share/doc`. Those of the code built into PaperWasp are in `/app/THIRD_PARTY_NOTICES` and, in the workers, `/usr/local/share/paperwasp/THIRD_PARTY_NOTICES`. This list is not legal advice.

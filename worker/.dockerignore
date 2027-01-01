@@ -4,5 +4,6 @@
 !main.go
 !internal/
 !image/
+!THIRD_PARTY_NOTICES
 internal/e2e/
 **/*_test.go

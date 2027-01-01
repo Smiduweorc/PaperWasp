@@ -29,6 +29,7 @@ COPY --from=deps /app/node_modules /app/node_modules
 COPY --from=deps /app/backend/node_modules /app/backend/node_modules
 COPY backend /app/backend
 COPY deploy/sql /app/deploy/sql
+COPY LICENSE THIRD_PARTY_NOTICES /app/
 # WEB_ROOT is /app/web/user for the API and /app/web/admin for the Admin API.
 COPY --from=web /app/frontend/dist /app/web
 
