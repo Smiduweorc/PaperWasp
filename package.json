@@ -1,0 +1,45 @@
+{
+	"name": "paperwasp",
+	"version": "1.0.0",
+	"private": true,
+	"license": "ISC",
+	"type": "module",
+	"description": "Self-hosted file conversion for large organisations.",
+	"workspaces": [
+		"backend",
+		"frontend"
+	],
+	"scripts": {
+		"prepare": "scripts/tasks.sh hooks",
+		"setup": "scripts/tasks.sh setup",
+		"dev": "bun run --filter '*' dev",
+		"fmt": "scripts/tasks.sh fmt",
+		"lint": "scripts/tasks.sh lint",
+		"test": "scripts/tasks.sh test",
+		"build": "scripts/tasks.sh build",
+		"typecheck": "bun run --filter '*' typecheck",
+		"changelog": "scripts/tasks.sh changelog",
+		"release": "scripts/tasks.sh release",
+		"preflight": "scripts/tasks.sh preflight",
+		"hooks": "scripts/tasks.sh hooks",
+		"clean": "scripts/tasks.sh clean",
+		"help": "scripts/tasks.sh help",
+		"db:up": "docker compose up -d",
+		"db:down": "docker compose down",
+		"db:generate": "bun run --cwd backend db:generate",
+		"db:migrate": "bun run --cwd backend db:migrate",
+		"db:studio": "bun run --cwd backend db:studio"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.12",
+		"@commitlint/cli": "^21.3.0",
+		"@commitlint/config-conventional": "^21.3.0",
+		"git-cliff": "^2.13.1",
+		"lefthook": "^2.3.3",
+		"typescript": "^7.1.2"
+	},
+	"engines": {
+		"bun": ">=1.5.0"
+	},
+	"packageManager": "bun@1.5.0"
+}
