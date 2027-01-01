@@ -1,6 +1,6 @@
 # Egress proxy for webhooks. It refuses private, loopback and link-local addresses, also
 # behind a public name. Allow an internal receiver with: --allow-address=10.1.2.3:443
-FROM golang:1.26-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe AS build
+FROM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 # v1.0.1 plus two commits of its v1 branch, the second with security fixes in dependencies.
 ADD https://github.com/stripe/smokescreen.git#d611b7808ae6d1bd3c709be226ce96c1027e062a /src
 WORKDIR /src
