@@ -51,7 +51,7 @@ jobs:
       - name: Test
         run: bun run test
         env:
-          TEST_AMQP_URL: amqp://paperwasp:paperwasp@localhost:5672
+          TEST_AMQP_URL: amqp://paperwasp:paperwasp@localhost:5682
           TEST_POSTGRES_URL: postgres://postgres:test@localhost:5432/postgres
 
   worker:
