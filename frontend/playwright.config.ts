@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 /**
- * Runs against servers that are already up, see e2e/README in the comment of setup.ts.
+ * Runs against servers that are already up. e2e/run.sh starts them, then runs this.
  * One worker: the tests share one database, and one browser is enough for one machine.
  */
 export default defineConfig({

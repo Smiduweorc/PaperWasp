@@ -46,7 +46,15 @@ bun run lint && bun run test
 
 `bun run help` lists all tasks. Each is defined once, in `scripts/tasks.sh`, and the git hooks and CI call that script. `lint` and `test` cover the Go worker too when Go is installed.
 
-The tests use an in-process PostgreSQL and need no Docker. Those about database roles and row-level security are skipped, unless `TEST_POSTGRES_URL` names a PostgreSQL 19 server as its superuser. After changing `backend/src/db/schema.ts`, run `bun run db:generate`. After changing a REST route, run `bun run openapi` in `backend`.
+The tests use an in-process PostgreSQL and need no Docker. Those about database roles and row-level security are skipped, unless `TEST_POSTGRES_URL` names a PostgreSQL 19 server as its superuser. Two more sets run in CI, and here with the services of `bun run db:up`:
+
+```sh
+(cd frontend && bunx playwright install chromium)
+frontend/e2e/run.sh       # both web apps in a browser
+cd worker && AMQP_URL=amqp://paperwasp:paperwasp@localhost:5682 go test -tags e2e ./internal/queue
+```
+
+After changing `backend/src/db/schema.ts`, run `bun run db:generate`. After changing a REST route, run `bun run openapi` in `backend`.
 
 ## Commit and release
 

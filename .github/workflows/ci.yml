@@ -64,7 +64,41 @@ jobs:
           go-version-file: worker/go.mod
           cache-dependency-path: worker/go.sum
       - run: go test -race ./...
+      # Without AMQP_URL these tests skip themselves.
+      - name: Test the queue against RabbitMQ
+        run: |
+          docker compose --file ../docker-compose.yml up --detach --wait rabbitmq
+          go test -race -tags e2e -count 1 ./internal/queue
+        env:
+          AMQP_URL: amqp://paperwasp:paperwasp@localhost:5682
       - run: go run honnef.co/go/tools/cmd/staticcheck@2026.2.2 ./...
+
+  # The user app and the admin panel in a real browser, on real services but without workers.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Install Chromium
+        working-directory: frontend
+        run: bunx playwright install --with-deps chromium
+      - name: Start the services
+        run: docker compose up --detach --wait
+      - name: Test in the browser
+        run: frontend/e2e/run.sh
+      # A trace replays the page of a failed test: bunx playwright show-trace trace.zip
+      - name: Keep the traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-traces
+          path: frontend/node_modules/.playwright
+          include-hidden-files: true
+          retention-days: 7
 
   # Builds every image, fails on a high or critical vulnerability that has a fix, and
   # pushes nothing.
@@ -103,6 +137,12 @@ jobs:
           # Ubuntu forbids user namespaces for programs without a profile of their own.
           sudo sysctl --ignore kernel.apparmor_restrict_unprivileged_userns=0
           worker/internal/e2e/run.sh ${{ matrix.family }} worker/internal/e2e/fixtures out
+
+      - name: Run the whole worker with RabbitMQ and ClamAV
+        if: matrix.name == 'worker-image'
+        run: |
+          docker build --tag paperwasp-clamd --target clamd worker
+          worker/internal/e2e/program.sh worker/internal/e2e/fixtures out
 
       # The tests import src/ directly, so they pass on an image that cannot start. No
       # database is needed: pg connects lazily, and /health does not ask for one.
