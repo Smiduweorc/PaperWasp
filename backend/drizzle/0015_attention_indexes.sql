@@ -1,0 +1,2 @@
+CREATE INDEX "task_attempts_lost_idx" ON "task_attempts" USING btree ("finished_at") WHERE "task_attempts"."outcome" = 'lost';--> statement-breakpoint
+CREATE INDEX "tasks_infected_idx" ON "tasks" USING btree ("finished_at") WHERE "tasks"."error_code" = 'infected';

@@ -1,0 +1,4266 @@
+{
+	"openapi": "3.1.2",
+	"info": {
+		"title": "PaperWasp API",
+		"version": "1",
+		"description": "The REST surface of the backend. The full API is tRPC, mounted at /trpc; the routes here are REST twins of a few of its procedures (each operation names its procedure in x-trpc-procedure), calling the same services with the same validation and the same lacewing auth.\n\nRPC-only, with no REST twin: apiKeys.block, apiKeys.create, apiKeys.list, apiKeys.ofPerson, apiKeys.regenerate, apiKeys.revoke, apiKeys.update, account.changeName, account.me, account.endOtherSessions, account.endSession, account.finishAuthenticator, account.finishConfirm, account.finishEmailChange, account.newRecoveryCodes, account.removeAuthenticator, account.sessions, account.startAuthenticator, account.startConfirm, account.startEmailChange, approvals.approve, approvals.byId, approvals.list, approvals.refuse, approvals.withdraw, audit.export, audit.list, audit.state, audit.verify, departments.create, departments.findPeople, departments.list, departments.members, departments.overrides, departments.setMember, departments.setOverride, health.db, files.completeUpload, files.list, files.download, files.openOthers, jobs.cancel, jobs.create, jobs.list, jobs.tasks, operation.attention, operation.overview, operation.tasks, operation.taskHistory, operation.retry, operation.pause, operation.resume, serviceAccounts.list, serviceAccounts.create, serviceAccounts.disable, serviceAccounts.createKey, health.ping, people.byId, people.disable, people.names, people.edit, people.enable, people.endSessions, people.invite, people.list, people.resetAuthenticator, people.setRoles, roles.changeMembers, roles.create, roles.delete, roles.list, roles.members, roles.reorder, roles.update, session.end, session.finish, session.refresh, session.start, usage.callers, usage.departments, usage.storage, usage.summary, settings.change, settings.get, settings.preview, settings.restore, settings.versions. Reach them through tRPC.\n\nEvery error body is the Error schema: a stable code from the server's error vocabulary, a message, and the requestId the server logged it under."
+	},
+	"tags": [
+		{
+			"name": "Health"
+		},
+		{
+			"name": "Account"
+		},
+		{
+			"name": "Files"
+		},
+		{
+			"name": "Jobs"
+		},
+		{
+			"name": "Webhooks"
+		}
+	],
+	"paths": {
+		"/health": {
+			"get": {
+				"operationId": "getHealth",
+				"summary": "Liveness: the process is up. Touches no dependency.",
+				"description": "Readiness - whether Postgres answers - is /ready on METRICS_PORT, which is not public.",
+				"tags": [
+					"Health"
+				],
+				"responses": {
+					"200": {
+						"description": "The process is serving.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Health"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/account": {
+			"get": {
+				"operationId": "getAccount",
+				"summary": "The caller, with what they may do. Also the way to test an API key.",
+				"tags": [
+					"Account"
+				],
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": []
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The signed-in person, or the API key with its department.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/Account"
+										},
+										{
+											"$ref": "#/components/schemas/KeyAccount"
+										}
+									]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the key is wrong, revoked, expired or used from elsewhere.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached, so the token cannot be checked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/openapi.json": {
+			"get": {
+				"operationId": "getDescription",
+				"summary": "This document, for client generators and API tools.",
+				"tags": [
+					"Account"
+				],
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": []
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "OpenAPI 3.1.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "object",
+									"properties": {
+										"openapi": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"openapi"
+									]
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the key is not valid.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/uploads": {
+			"post": {
+				"operationId": "createUpload",
+				"summary": "Starts an upload and returns one signed URL per part.",
+				"description": "PUT each part to its URL with exactly the given number of bytes, keep the ETag header of each answer, then call the complete route. The URLs work for one hour.",
+				"tags": [
+					"Files"
+				],
+				"x-trpc-procedure": "files.createUpload",
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": [],
+						"csrfCookie": [],
+						"csrfHeader": []
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"departmentId": {
+										"type": "string",
+										"description": "a UUID",
+										"format": "uuid",
+										"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+									},
+									"name": {
+										"type": "string",
+										"description": "a file name of at most 255 characters without slashes or control characters",
+										"pattern": "^[^\\u0000-\\u001f\\u007f/\\\\]{1,255}$"
+									},
+									"size": {
+										"type": "integer",
+										"maximum": 1099511627776,
+										"minimum": 1
+									}
+								},
+								"required": [
+									"departmentId",
+									"name",
+									"size"
+								]
+							}
+						}
+					}
+				},
+				"responses": {
+					"201": {
+						"description": "The URLs to send the parts to.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Upload"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Too large, or a type that cannot be converted.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the key is wrong, revoked, expired or used from elsewhere.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "You may not convert files in this department.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/uploads/{id}/parts": {
+			"get": {
+				"operationId": "resumeUpload",
+				"summary": "New URLs for the parts that are still missing.",
+				"tags": [
+					"Files"
+				],
+				"x-trpc-procedure": "files.resumeUpload",
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The missing parts.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Upload"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The id is not a UUID.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the key is wrong, revoked, expired or used from elsewhere.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such file, or it is not yours.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The upload is already complete.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/uploads/{id}/complete": {
+			"post": {
+				"operationId": "completeUpload",
+				"summary": "Joins the parts and checks size and content.",
+				"description": "Safe to repeat.",
+				"tags": [
+					"Files"
+				],
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": [],
+						"csrfCookie": [],
+						"csrfHeader": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"parts": {
+										"type": "array",
+										"maxItems": 10000,
+										"minItems": 1,
+										"items": {
+											"type": "object",
+											"properties": {
+												"etag": {
+													"type": "string",
+													"maxLength": 200,
+													"minLength": 1
+												},
+												"number": {
+													"type": "integer",
+													"maximum": 10000,
+													"minimum": 1
+												}
+											},
+											"required": [
+												"etag",
+												"number"
+											]
+										}
+									}
+								},
+								"required": [
+									"parts"
+								]
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The file, ready for a job.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/File"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "Parts are missing, or the content is not what the name says.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the key is wrong, revoked, expired or used from elsewhere.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such file, or it is not yours.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/files/{id}": {
+			"get": {
+				"operationId": "getFile",
+				"summary": "Details of one of your files.",
+				"tags": [
+					"Files"
+				],
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The file.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/File"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The id is not a UUID.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the key is wrong, revoked, expired or used from elsewhere.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such file, or it is not yours.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteFile",
+				"summary": "Deletes a file now.",
+				"tags": [
+					"Files"
+				],
+				"x-trpc-procedure": "files.delete",
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": [],
+						"csrfCookie": [],
+						"csrfHeader": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"responses": {
+					"204": {
+						"description": "Deleted."
+					},
+					"400": {
+						"description": "The id is not a UUID.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the key is wrong, revoked, expired or used from elsewhere.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such file, or it is not yours.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "A job still needs the file.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/files/{id}/content": {
+			"get": {
+				"operationId": "downloadFile",
+				"summary": "Sends you on to the file's bytes.",
+				"description": "Follow the redirect within 60 seconds and do not send your credentials there. The storage answers Range requests, so large files can be read in pieces.",
+				"tags": [
+					"Files"
+				],
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"responses": {
+					"302": {
+						"description": "The signed URL is in the Location header."
+					},
+					"400": {
+						"description": "The id is not a UUID.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the key is wrong, revoked, expired or used from elsewhere.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such file, or it is not yours.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/formats": {
+			"get": {
+				"operationId": "listFormats",
+				"summary": "Every conversion on offer, with its options.",
+				"tags": [
+					"Jobs"
+				],
+				"responses": {
+					"200": {
+						"description": "The catalogue.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Formats"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/jobs": {
+			"post": {
+				"operationId": "createJob",
+				"summary": "Converts uploaded files.",
+				"description": "Send an Idempotency-Key header of your own making. Repeating the request with the same key gives the first job again. Results arrive by webhook, by the events route, or by asking.",
+				"tags": [
+					"Jobs"
+				],
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": [],
+						"csrfCookie": [],
+						"csrfHeader": []
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"departmentId": {
+										"type": "string",
+										"description": "a UUID",
+										"format": "uuid",
+										"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+									},
+									"tasks": {
+										"type": "array",
+										"maxItems": 1000,
+										"minItems": 1,
+										"items": {
+											"type": "object",
+											"properties": {
+												"fileId": {
+													"type": "string",
+													"description": "a UUID",
+													"format": "uuid",
+													"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+												},
+												"to": {
+													"type": "string",
+													"enum": [
+														"avif",
+														"azw3",
+														"csv",
+														"docx",
+														"epub",
+														"flac",
+														"gif",
+														"html",
+														"jpeg",
+														"json",
+														"m4a",
+														"md",
+														"mkv",
+														"mobi",
+														"mp3",
+														"mp4",
+														"odp",
+														"ods",
+														"odt",
+														"ogg",
+														"opus",
+														"pdf",
+														"png",
+														"pptx",
+														"tiff",
+														"toml",
+														"txt",
+														"wav",
+														"webm",
+														"webp",
+														"xlsx",
+														"xml",
+														"yaml"
+													]
+												},
+												"options": {
+													"type": "object",
+													"properties": {
+														"audioBitrate": {
+															"type": "integer",
+															"maximum": 320,
+															"minimum": 32
+														},
+														"dpi": {
+															"type": "integer",
+															"maximum": 600,
+															"minimum": 36
+														},
+														"maxHeight": {
+															"type": "integer",
+															"maximum": 16384,
+															"minimum": 1
+														},
+														"maxWidth": {
+															"type": "integer",
+															"maximum": 16384,
+															"minimum": 1
+														},
+														"quality": {
+															"type": "integer",
+															"maximum": 100,
+															"minimum": 1
+														},
+														"stripMetadata": {
+															"type": "boolean"
+														},
+														"videoQuality": {
+															"type": "string",
+															"enum": [
+																"balanced",
+																"high",
+																"small"
+															]
+														}
+													},
+													"additionalProperties": false
+												}
+											},
+											"required": [
+												"fileId",
+												"to"
+											]
+										}
+									},
+									"keepHours": {
+										"type": "integer",
+										"maximum": 87600,
+										"minimum": 1
+									}
+								},
+								"required": [
+									"departmentId",
+									"tasks"
+								]
+							}
+						}
+					}
+				},
+				"responses": {
+					"202": {
+						"description": "The job, waiting for workers.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Job"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "A file is missing, or a conversion is not on offer or not allowed.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the key is wrong, revoked, expired or used from elsewhere.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "You may not convert files in this department.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The Idempotency-Key was used for another request.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"429": {
+						"description": "The department has too many files waiting.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			},
+			"get": {
+				"operationId": "listJobs",
+				"summary": "Jobs, newest first.",
+				"description": "Pass the last id of a page as cursor to get the next page.",
+				"tags": [
+					"Jobs"
+				],
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "departmentId",
+						"in": "query",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					},
+					{
+						"name": "everybody",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"const": "true"
+						}
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"description": "a number from 1 to 100",
+							"pattern": "^(?:[1-9][0-9]?|100)$"
+						}
+					},
+					{
+						"name": "status",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"enum": [
+								"active",
+								"cancelled",
+								"completed",
+								"failed"
+							]
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "At most `limit` jobs.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/ListedJob"
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The query does not match the schema.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the key is wrong, revoked, expired or used from elsewhere.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "You may not see these jobs.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/jobs/{id}": {
+			"get": {
+				"operationId": "getJob",
+				"summary": "One job with its counts.",
+				"tags": [
+					"Jobs"
+				],
+				"x-trpc-procedure": "jobs.byId",
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The job.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/NamedJob"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The id is not a UUID.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the key is wrong, revoked, expired or used from elsewhere.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such job, or you may not see it.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/jobs/{id}/tasks": {
+			"get": {
+				"operationId": "listTasks",
+				"summary": "The files of a job, with their results.",
+				"tags": [
+					"Jobs"
+				],
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"description": "a number from 1 to 100",
+							"pattern": "^(?:[1-9][0-9]?|100)$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "At most `limit` tasks.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/Task"
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The query does not match the schema.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the key is wrong, revoked, expired or used from elsewhere.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such job, or you may not see it.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/jobs/{id}/cancel": {
+			"post": {
+				"operationId": "cancelJob",
+				"summary": "Stops what has not ended yet.",
+				"tags": [
+					"Jobs"
+				],
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": [],
+						"csrfCookie": [],
+						"csrfHeader": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The job as it ended.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Job"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The id is not a UUID.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the key is wrong, revoked, expired or used from elsewhere.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "It is somebody else's job.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such job, or you may not see it.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The job has already ended.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/jobs/{id}/events": {
+			"get": {
+				"operationId": "streamJob",
+				"summary": "Live progress as server-sent events.",
+				"description": "The stream sends `job` with the job whenever it changes, and the same events as webhooks. It ends with the job, or after ten minutes. Reconnect with Last-Event-ID to miss nothing.",
+				"tags": [
+					"Jobs"
+				],
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "A text/event-stream."
+					},
+					"400": {
+						"description": "The id is not a UUID.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the key is wrong, revoked, expired or used from elsewhere.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such job, or you may not see it.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/webhook-endpoints": {
+			"get": {
+				"operationId": "listWebhookEndpoints",
+				"summary": "A department's endpoints, oldest first. At most 20 exist.",
+				"tags": [
+					"Webhooks"
+				],
+				"x-trpc-procedure": "webhooks.list",
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "departmentId",
+						"in": "query",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The endpoints.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/WebhookEndpoint"
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input is not valid.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the session was ended.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "You lack department.webhooks in this department, or the CSRF token is missing.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached, so the token cannot be checked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			},
+			"post": {
+				"operationId": "createWebhookEndpoint",
+				"summary": "Adds a signed webhook or a Discord channel.",
+				"description": "Webhooks follow https://www.standardwebhooks.com and are signed with the secret in this answer, which is not shown again. Receivers can get an event twice or out of order: deduplicate on webhook-id.",
+				"tags": [
+					"Webhooks"
+				],
+				"x-trpc-procedure": "webhooks.create",
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": [],
+						"csrfCookie": [],
+						"csrfHeader": []
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"departmentId": {
+										"type": "string",
+										"description": "a UUID",
+										"format": "uuid",
+										"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+									},
+									"events": {
+										"type": "array",
+										"maxItems": 20,
+										"minItems": 1,
+										"items": {
+											"type": "string",
+											"enum": [
+												"job.cancelled",
+												"job.completed",
+												"job.failed",
+												"task.completed",
+												"task.failed"
+											]
+										}
+									},
+									"kind": {
+										"type": "string",
+										"enum": [
+											"discord",
+											"webhook"
+										]
+									},
+									"name": {
+										"type": "string",
+										"description": "a name of 1 to 100 characters in one line",
+										"pattern": "^(?:[^\\p{C}\\p{Zl}\\p{Zp}]|\\u200c|\\u200d)*$",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"url": {
+										"type": "string",
+										"maxLength": 2000,
+										"minLength": 1
+									},
+									"includeFileNames": {
+										"type": "boolean"
+									}
+								},
+								"required": [
+									"departmentId",
+									"events",
+									"kind",
+									"name",
+									"url"
+								]
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The endpoint and its secret.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/NewWebhookEndpoint"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input is not valid.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the session was ended.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "You lack department.webhooks in this department, or the CSRF token is missing.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such department.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The department has 20 endpoints already.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached, so the token cannot be checked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/webhook-endpoints/{id}": {
+			"patch": {
+				"operationId": "updateWebhookEndpoint",
+				"summary": "Changes the fields that are given.",
+				"tags": [
+					"Webhooks"
+				],
+				"x-trpc-procedure": "webhooks.update",
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": [],
+						"csrfCookie": [],
+						"csrfHeader": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"type": "object",
+								"properties": {
+									"events": {
+										"type": "array",
+										"maxItems": 20,
+										"minItems": 1,
+										"items": {
+											"type": "string",
+											"enum": [
+												"job.cancelled",
+												"job.completed",
+												"job.failed",
+												"task.completed",
+												"task.failed"
+											]
+										}
+									},
+									"includeFileNames": {
+										"type": "boolean"
+									},
+									"name": {
+										"type": "string",
+										"description": "a name of 1 to 100 characters in one line",
+										"pattern": "^(?:[^\\p{C}\\p{Zl}\\p{Zp}]|\\u200c|\\u200d)*$",
+										"maxLength": 100,
+										"minLength": 1
+									},
+									"url": {
+										"type": "string",
+										"maxLength": 2000,
+										"minLength": 1
+									}
+								}
+							}
+						}
+					}
+				},
+				"responses": {
+					"200": {
+						"description": "The endpoint after the change.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/WebhookEndpoint"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input is not valid.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the session was ended.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "You lack department.webhooks in this department, or the CSRF token is missing.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such endpoint.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached, so the token cannot be checked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			},
+			"delete": {
+				"operationId": "deleteWebhookEndpoint",
+				"summary": "Deletes the endpoint and its deliveries.",
+				"tags": [
+					"Webhooks"
+				],
+				"x-trpc-procedure": "webhooks.delete",
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": [],
+						"csrfCookie": [],
+						"csrfHeader": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Deleted.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Done"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input is not valid.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the session was ended.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "You lack department.webhooks in this department, or the CSRF token is missing.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such endpoint.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached, so the token cannot be checked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/webhook-endpoints/{id}/rotate-secret": {
+			"post": {
+				"operationId": "rotateWebhookSecret",
+				"summary": "Replaces the signing secret. The old one stops working at once.",
+				"tags": [
+					"Webhooks"
+				],
+				"x-trpc-procedure": "webhooks.rotateSecret",
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": [],
+						"csrfCookie": [],
+						"csrfHeader": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The new secret, shown once.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/NewWebhookSecret"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input is not valid.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the session was ended.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "You lack department.webhooks in this department, or the CSRF token is missing.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such endpoint.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached, so the token cannot be checked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/webhook-endpoints/{id}/enable": {
+			"post": {
+				"operationId": "enableWebhookEndpoint",
+				"summary": "Switches the endpoint on again.",
+				"tags": [
+					"Webhooks"
+				],
+				"x-trpc-procedure": "webhooks.enable",
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": [],
+						"csrfCookie": [],
+						"csrfHeader": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Done, or it already was.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Done"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input is not valid.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the session was ended.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "You lack department.webhooks in this department, or the CSRF token is missing.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such endpoint.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached, so the token cannot be checked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/webhook-endpoints/{id}/disable": {
+			"post": {
+				"operationId": "disableWebhookEndpoint",
+				"summary": "Switches the endpoint off. Deliveries still waiting will fail.",
+				"tags": [
+					"Webhooks"
+				],
+				"x-trpc-procedure": "webhooks.disable",
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": [],
+						"csrfCookie": [],
+						"csrfHeader": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Done, or it already was.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Done"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input is not valid.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the session was ended.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "You lack department.webhooks in this department, or the CSRF token is missing.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such endpoint.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached, so the token cannot be checked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/webhook-endpoints/{id}/test": {
+			"post": {
+				"operationId": "testWebhookEndpoint",
+				"summary": "Sends a webhook.test event. The result appears in the deliveries.",
+				"tags": [
+					"Webhooks"
+				],
+				"x-trpc-procedure": "webhooks.sendTest",
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": [],
+						"csrfCookie": [],
+						"csrfHeader": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The delivery to look up.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/QueuedWebhookDelivery"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input is not valid.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the session was ended.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "You lack department.webhooks in this department, or the CSRF token is missing.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such endpoint.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The endpoint is disabled, or a test is already on its way.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached, so the token cannot be checked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/webhook-endpoints/{id}/deliveries": {
+			"get": {
+				"operationId": "listWebhookDeliveries",
+				"summary": "What was sent and how it went, newest first.",
+				"description": "For the next page, pass the id of the last delivery you have as cursor.",
+				"tags": [
+					"Webhooks"
+				],
+				"x-trpc-procedure": "webhooks.deliveries",
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					},
+					{
+						"name": "cursor",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"anyOf": [
+								{
+									"type": "integer",
+									"maximum": 100,
+									"minimum": 1
+								},
+								{
+									"type": "string",
+									"pattern": "^(?:0|-?[1-9]\\d*)$"
+								}
+							]
+						}
+					},
+					{
+						"name": "status",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "string",
+							"enum": [
+								"delivered",
+								"failed",
+								"queued",
+								"waiting"
+							]
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "One page, 50 unless limited.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"type": "array",
+									"items": {
+										"$ref": "#/components/schemas/WebhookDelivery"
+									}
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input is not valid.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the session was ended.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "You lack department.webhooks in this department, or the CSRF token is missing.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such endpoint.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached, so the token cannot be checked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		"/api/v1/webhook-endpoints/{id}/deliveries/{deliveryId}/redeliver": {
+			"post": {
+				"operationId": "redeliverWebhook",
+				"summary": "Sends the same event again, with the same webhook-id.",
+				"tags": [
+					"Webhooks"
+				],
+				"x-trpc-procedure": "webhooks.redeliver",
+				"security": [
+					{
+						"bearerAuth": []
+					},
+					{
+						"accessCookie": [],
+						"csrfCookie": [],
+						"csrfHeader": []
+					}
+				],
+				"parameters": [
+					{
+						"name": "deliveryId",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					},
+					{
+						"name": "id",
+						"in": "path",
+						"required": true,
+						"schema": {
+							"type": "string",
+							"description": "a UUID",
+							"format": "uuid",
+							"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "The new delivery.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/QueuedWebhookDelivery"
+								}
+							}
+						}
+					},
+					"400": {
+						"description": "The input is not valid.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"401": {
+						"description": "Signed out, or the session was ended.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"403": {
+						"description": "You lack department.webhooks in this department, or the CSRF token is missing.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"404": {
+						"description": "There is no such endpoint.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"409": {
+						"description": "The endpoint is disabled, or this event is already on its way.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"500": {
+						"description": "An unexpected failure. The body carries only the requestId to quote.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					},
+					"503": {
+						"description": "The database cannot be reached, so the token cannot be checked.",
+						"content": {
+							"application/json": {
+								"schema": {
+									"$ref": "#/components/schemas/Error"
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	},
+	"components": {
+		"schemas": {
+			"Account": {
+				"type": "object",
+				"properties": {
+					"apiKeysBlocked": {
+						"type": "boolean"
+					},
+					"departments": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string",
+									"description": "a UUID",
+									"format": "uuid",
+									"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+								},
+								"permissions": {
+									"type": "array",
+									"items": {
+										"type": "string",
+										"enum": [
+											"account.api_keys",
+											"administrator",
+											"api_keys.manage",
+											"approvals.decide",
+											"audit.export",
+											"audit.view_all",
+											"audit.view_department",
+											"department.members",
+											"department.overrides",
+											"department.retention",
+											"department.service_accounts",
+											"department.webhooks",
+											"departments.manage",
+											"files.cancel_others",
+											"files.convert",
+											"files.delete_others",
+											"files.open_others",
+											"files.view_department",
+											"operation.pause_converters",
+											"operation.retry_tasks",
+											"operation.view_errors",
+											"operation.view_queues",
+											"people.disable",
+											"people.edit",
+											"people.invite",
+											"people.view",
+											"quotas.manage",
+											"roles.manage",
+											"settings.manage",
+											"usage.view"
+										]
+									}
+								}
+							},
+							"required": [
+								"id",
+								"permissions"
+							]
+						}
+					},
+					"email": {
+						"type": "string"
+					},
+					"hasAuthenticator": {
+						"type": "boolean"
+					},
+					"id": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"name": {
+						"type": "string"
+					},
+					"permissions": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"enum": [
+								"account.api_keys",
+								"administrator",
+								"api_keys.manage",
+								"approvals.decide",
+								"audit.export",
+								"audit.view_all",
+								"audit.view_department",
+								"department.members",
+								"department.overrides",
+								"department.retention",
+								"department.service_accounts",
+								"department.webhooks",
+								"departments.manage",
+								"files.cancel_others",
+								"files.convert",
+								"files.delete_others",
+								"files.open_others",
+								"files.view_department",
+								"operation.pause_converters",
+								"operation.retry_tasks",
+								"operation.view_errors",
+								"operation.view_queues",
+								"people.disable",
+								"people.edit",
+								"people.invite",
+								"people.view",
+								"quotas.manage",
+								"roles.manage",
+								"settings.manage",
+								"usage.view"
+							]
+						}
+					},
+					"roles": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"id": {
+									"type": "string",
+									"description": "a UUID",
+									"format": "uuid",
+									"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+								},
+								"position": {
+									"type": "number"
+								}
+							},
+							"required": [
+								"id",
+								"position"
+							]
+						}
+					},
+					"signInChangesInPanel": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"apiKeysBlocked",
+					"departments",
+					"email",
+					"hasAuthenticator",
+					"id",
+					"name",
+					"permissions",
+					"roles",
+					"signInChangesInPanel"
+				]
+			},
+			"KeyAccount": {
+				"type": "object",
+				"properties": {
+					"department": {
+						"type": "object",
+						"properties": {
+							"id": {
+								"type": "string",
+								"description": "a UUID",
+								"format": "uuid",
+								"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+							},
+							"name": {
+								"type": "string"
+							}
+						},
+						"required": [
+							"id",
+							"name"
+						]
+					},
+					"expiresAt": {
+						"type": "string"
+					},
+					"id": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"kind": {
+						"type": "string",
+						"const": "api_key"
+					},
+					"name": {
+						"type": "string"
+					},
+					"permissions": {
+						"type": "array",
+						"items": {
+							"type": "string",
+							"enum": [
+								"account.api_keys",
+								"administrator",
+								"api_keys.manage",
+								"approvals.decide",
+								"audit.export",
+								"audit.view_all",
+								"audit.view_department",
+								"department.members",
+								"department.overrides",
+								"department.retention",
+								"department.service_accounts",
+								"department.webhooks",
+								"departments.manage",
+								"files.cancel_others",
+								"files.convert",
+								"files.delete_others",
+								"files.open_others",
+								"files.view_department",
+								"operation.pause_converters",
+								"operation.retry_tasks",
+								"operation.view_errors",
+								"operation.view_queues",
+								"people.disable",
+								"people.edit",
+								"people.invite",
+								"people.view",
+								"quotas.manage",
+								"roles.manage",
+								"settings.manage",
+								"usage.view"
+							]
+						}
+					}
+				},
+				"required": [
+					"department",
+					"expiresAt",
+					"id",
+					"kind",
+					"name",
+					"permissions"
+				]
+			},
+			"Health": {
+				"type": "object",
+				"properties": {
+					"status": {
+						"type": "string",
+						"const": "ok"
+					},
+					"uptime": {
+						"type": "number"
+					}
+				},
+				"required": [
+					"status",
+					"uptime"
+				]
+			},
+			"Error": {
+				"type": "object",
+				"properties": {
+					"error": {
+						"type": "object",
+						"properties": {
+							"code": {
+								"type": "string",
+								"enum": [
+									"BAD_REQUEST",
+									"CONFIRMATION_REQUIRED",
+									"CONFLICT",
+									"FORBIDDEN",
+									"INTERNAL",
+									"NOT_FOUND",
+									"RATE_LIMITED",
+									"UNAUTHORIZED",
+									"UNAVAILABLE"
+								]
+							},
+							"message": {
+								"type": "string"
+							},
+							"requestId": {
+								"type": "string"
+							}
+						},
+						"required": [
+							"code",
+							"message",
+							"requestId"
+						]
+					}
+				},
+				"required": [
+					"error"
+				]
+			},
+			"WebhookEndpoint": {
+				"type": "object",
+				"properties": {
+					"createdAt": {
+						"type": "string",
+						"pattern": "^(?:[+-]?(?:\\d{4}(?:-(?:(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|1\\d|2[0-8]))?|(?:0[13-9]|1[0-2])-(?:29|30)|(?:0[13578]|1[02])-31)|(?:(?:0[1-9]|1[0-2])(?:0[1-9]|1\\d|2[0-8])|(?:0[13-9]|1[0-2])(?:29|30)|(?:0[13578]|1[02])31)|-?(?:W(?:0[1-9]|[1-4]\\d|5[0-2])(?:-?[1-7])?|00[1-9]|0[1-9]\\d|[12]\\d\\d|3(?:[0-5]\\d|6[0-5])))?|(?:\\d\\d(?:0[48]|[2468][048]|[13579][26])|(?:[02468][048]|[13579][26])00)(?:-02-29|0229|-?366))|\\+?(?:(?:[02468][048]|[13579][26])(?:0[49]|15|2[06]|3[27]|4[38]|54|6[05]|7[16]|8[28]|9[39])|(?:[02468][159]|[13579][37])(?:05|1[16]|2[28]|3[39]|44|5[06]|6[17]|7[28]|8[49]|95)|(?:[02468][26]|[13579][048])(?:0[17]|1[28]|2[49]|35|4[06]|5[27]|6[38]|74|8[05]|9[16])|(?:[02468][37]|[13579][159])(?:[27]0|[38]1|[49]2|[05]3|[16]4|25|[37]6|87|[049]8|59))-?W53(?:-?[1-7])?)(?:T(?:(?:[01]\\d|2[0-3])(?:(?::[0-5]\\d){1,2}|(?:[0-5]\\d){1,2})?(?:[,.]\\d+)?|24(?::00(?::00)?|00(?:00)?)(?:[,.]0+)?)(?:[Zz]|[+-](?:[01]\\d|2[0-3])(?::?[0-5]\\d)?)?)?$",
+						"format": "date-time"
+					},
+					"departmentId": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"disabledAt": {
+						"anyOf": [
+							{
+								"type": "string",
+								"pattern": "^(?:[+-]?(?:\\d{4}(?:-(?:(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|1\\d|2[0-8]))?|(?:0[13-9]|1[0-2])-(?:29|30)|(?:0[13578]|1[02])-31)|(?:(?:0[1-9]|1[0-2])(?:0[1-9]|1\\d|2[0-8])|(?:0[13-9]|1[0-2])(?:29|30)|(?:0[13578]|1[02])31)|-?(?:W(?:0[1-9]|[1-4]\\d|5[0-2])(?:-?[1-7])?|00[1-9]|0[1-9]\\d|[12]\\d\\d|3(?:[0-5]\\d|6[0-5])))?|(?:\\d\\d(?:0[48]|[2468][048]|[13579][26])|(?:[02468][048]|[13579][26])00)(?:-02-29|0229|-?366))|\\+?(?:(?:[02468][048]|[13579][26])(?:0[49]|15|2[06]|3[27]|4[38]|54|6[05]|7[16]|8[28]|9[39])|(?:[02468][159]|[13579][37])(?:05|1[16]|2[28]|3[39]|44|5[06]|6[17]|7[28]|8[49]|95)|(?:[02468][26]|[13579][048])(?:0[17]|1[28]|2[49]|35|4[06]|5[27]|6[38]|74|8[05]|9[16])|(?:[02468][37]|[13579][159])(?:[27]0|[38]1|[49]2|[05]3|[16]4|25|[37]6|87|[049]8|59))-?W53(?:-?[1-7])?)(?:T(?:(?:[01]\\d|2[0-3])(?:(?::[0-5]\\d){1,2}|(?:[0-5]\\d){1,2})?(?:[,.]\\d+)?|24(?::00(?::00)?|00(?:00)?)(?:[,.]0+)?)(?:[Zz]|[+-](?:[01]\\d|2[0-3])(?::?[0-5]\\d)?)?)?$",
+								"format": "date-time"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"disabledReason": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"events": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"failingSince": {
+						"anyOf": [
+							{
+								"type": "string",
+								"pattern": "^(?:[+-]?(?:\\d{4}(?:-(?:(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|1\\d|2[0-8]))?|(?:0[13-9]|1[0-2])-(?:29|30)|(?:0[13578]|1[02])-31)|(?:(?:0[1-9]|1[0-2])(?:0[1-9]|1\\d|2[0-8])|(?:0[13-9]|1[0-2])(?:29|30)|(?:0[13578]|1[02])31)|-?(?:W(?:0[1-9]|[1-4]\\d|5[0-2])(?:-?[1-7])?|00[1-9]|0[1-9]\\d|[12]\\d\\d|3(?:[0-5]\\d|6[0-5])))?|(?:\\d\\d(?:0[48]|[2468][048]|[13579][26])|(?:[02468][048]|[13579][26])00)(?:-02-29|0229|-?366))|\\+?(?:(?:[02468][048]|[13579][26])(?:0[49]|15|2[06]|3[27]|4[38]|54|6[05]|7[16]|8[28]|9[39])|(?:[02468][159]|[13579][37])(?:05|1[16]|2[28]|3[39]|44|5[06]|6[17]|7[28]|8[49]|95)|(?:[02468][26]|[13579][048])(?:0[17]|1[28]|2[49]|35|4[06]|5[27]|6[38]|74|8[05]|9[16])|(?:[02468][37]|[13579][159])(?:[27]0|[38]1|[49]2|[05]3|[16]4|25|[37]6|87|[049]8|59))-?W53(?:-?[1-7])?)(?:T(?:(?:[01]\\d|2[0-3])(?:(?::[0-5]\\d){1,2}|(?:[0-5]\\d){1,2})?(?:[,.]\\d+)?|24(?::00(?::00)?|00(?:00)?)(?:[,.]0+)?)(?:[Zz]|[+-](?:[01]\\d|2[0-3])(?::?[0-5]\\d)?)?)?$",
+								"format": "date-time"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"host": {
+						"type": "string"
+					},
+					"id": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"includeFileNames": {
+						"type": "boolean"
+					},
+					"kind": {
+						"type": "string",
+						"enum": [
+							"discord",
+							"webhook"
+						]
+					},
+					"name": {
+						"type": "string"
+					},
+					"lastResult": {
+						"anyOf": [
+							{
+								"type": "string",
+								"enum": [
+									"delivered",
+									"failed"
+								]
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": [
+					"createdAt",
+					"departmentId",
+					"disabledAt",
+					"disabledReason",
+					"events",
+					"failingSince",
+					"host",
+					"id",
+					"includeFileNames",
+					"kind",
+					"name"
+				]
+			},
+			"NewWebhookEndpoint": {
+				"type": "object",
+				"properties": {
+					"createdAt": {
+						"type": "string",
+						"pattern": "^(?:[+-]?(?:\\d{4}(?:-(?:(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|1\\d|2[0-8]))?|(?:0[13-9]|1[0-2])-(?:29|30)|(?:0[13578]|1[02])-31)|(?:(?:0[1-9]|1[0-2])(?:0[1-9]|1\\d|2[0-8])|(?:0[13-9]|1[0-2])(?:29|30)|(?:0[13578]|1[02])31)|-?(?:W(?:0[1-9]|[1-4]\\d|5[0-2])(?:-?[1-7])?|00[1-9]|0[1-9]\\d|[12]\\d\\d|3(?:[0-5]\\d|6[0-5])))?|(?:\\d\\d(?:0[48]|[2468][048]|[13579][26])|(?:[02468][048]|[13579][26])00)(?:-02-29|0229|-?366))|\\+?(?:(?:[02468][048]|[13579][26])(?:0[49]|15|2[06]|3[27]|4[38]|54|6[05]|7[16]|8[28]|9[39])|(?:[02468][159]|[13579][37])(?:05|1[16]|2[28]|3[39]|44|5[06]|6[17]|7[28]|8[49]|95)|(?:[02468][26]|[13579][048])(?:0[17]|1[28]|2[49]|35|4[06]|5[27]|6[38]|74|8[05]|9[16])|(?:[02468][37]|[13579][159])(?:[27]0|[38]1|[49]2|[05]3|[16]4|25|[37]6|87|[049]8|59))-?W53(?:-?[1-7])?)(?:T(?:(?:[01]\\d|2[0-3])(?:(?::[0-5]\\d){1,2}|(?:[0-5]\\d){1,2})?(?:[,.]\\d+)?|24(?::00(?::00)?|00(?:00)?)(?:[,.]0+)?)(?:[Zz]|[+-](?:[01]\\d|2[0-3])(?::?[0-5]\\d)?)?)?$",
+						"format": "date-time"
+					},
+					"departmentId": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"disabledAt": {
+						"anyOf": [
+							{
+								"type": "string",
+								"pattern": "^(?:[+-]?(?:\\d{4}(?:-(?:(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|1\\d|2[0-8]))?|(?:0[13-9]|1[0-2])-(?:29|30)|(?:0[13578]|1[02])-31)|(?:(?:0[1-9]|1[0-2])(?:0[1-9]|1\\d|2[0-8])|(?:0[13-9]|1[0-2])(?:29|30)|(?:0[13578]|1[02])31)|-?(?:W(?:0[1-9]|[1-4]\\d|5[0-2])(?:-?[1-7])?|00[1-9]|0[1-9]\\d|[12]\\d\\d|3(?:[0-5]\\d|6[0-5])))?|(?:\\d\\d(?:0[48]|[2468][048]|[13579][26])|(?:[02468][048]|[13579][26])00)(?:-02-29|0229|-?366))|\\+?(?:(?:[02468][048]|[13579][26])(?:0[49]|15|2[06]|3[27]|4[38]|54|6[05]|7[16]|8[28]|9[39])|(?:[02468][159]|[13579][37])(?:05|1[16]|2[28]|3[39]|44|5[06]|6[17]|7[28]|8[49]|95)|(?:[02468][26]|[13579][048])(?:0[17]|1[28]|2[49]|35|4[06]|5[27]|6[38]|74|8[05]|9[16])|(?:[02468][37]|[13579][159])(?:[27]0|[38]1|[49]2|[05]3|[16]4|25|[37]6|87|[049]8|59))-?W53(?:-?[1-7])?)(?:T(?:(?:[01]\\d|2[0-3])(?:(?::[0-5]\\d){1,2}|(?:[0-5]\\d){1,2})?(?:[,.]\\d+)?|24(?::00(?::00)?|00(?:00)?)(?:[,.]0+)?)(?:[Zz]|[+-](?:[01]\\d|2[0-3])(?::?[0-5]\\d)?)?)?$",
+								"format": "date-time"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"disabledReason": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"events": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"failingSince": {
+						"anyOf": [
+							{
+								"type": "string",
+								"pattern": "^(?:[+-]?(?:\\d{4}(?:-(?:(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|1\\d|2[0-8]))?|(?:0[13-9]|1[0-2])-(?:29|30)|(?:0[13578]|1[02])-31)|(?:(?:0[1-9]|1[0-2])(?:0[1-9]|1\\d|2[0-8])|(?:0[13-9]|1[0-2])(?:29|30)|(?:0[13578]|1[02])31)|-?(?:W(?:0[1-9]|[1-4]\\d|5[0-2])(?:-?[1-7])?|00[1-9]|0[1-9]\\d|[12]\\d\\d|3(?:[0-5]\\d|6[0-5])))?|(?:\\d\\d(?:0[48]|[2468][048]|[13579][26])|(?:[02468][048]|[13579][26])00)(?:-02-29|0229|-?366))|\\+?(?:(?:[02468][048]|[13579][26])(?:0[49]|15|2[06]|3[27]|4[38]|54|6[05]|7[16]|8[28]|9[39])|(?:[02468][159]|[13579][37])(?:05|1[16]|2[28]|3[39]|44|5[06]|6[17]|7[28]|8[49]|95)|(?:[02468][26]|[13579][048])(?:0[17]|1[28]|2[49]|35|4[06]|5[27]|6[38]|74|8[05]|9[16])|(?:[02468][37]|[13579][159])(?:[27]0|[38]1|[49]2|[05]3|[16]4|25|[37]6|87|[049]8|59))-?W53(?:-?[1-7])?)(?:T(?:(?:[01]\\d|2[0-3])(?:(?::[0-5]\\d){1,2}|(?:[0-5]\\d){1,2})?(?:[,.]\\d+)?|24(?::00(?::00)?|00(?:00)?)(?:[,.]0+)?)(?:[Zz]|[+-](?:[01]\\d|2[0-3])(?::?[0-5]\\d)?)?)?$",
+								"format": "date-time"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"host": {
+						"type": "string"
+					},
+					"id": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"includeFileNames": {
+						"type": "boolean"
+					},
+					"kind": {
+						"type": "string",
+						"enum": [
+							"discord",
+							"webhook"
+						]
+					},
+					"name": {
+						"type": "string"
+					},
+					"secret": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"lastResult": {
+						"anyOf": [
+							{
+								"type": "string",
+								"enum": [
+									"delivered",
+									"failed"
+								]
+							},
+							{
+								"type": "null"
+							}
+						]
+					}
+				},
+				"required": [
+					"createdAt",
+					"departmentId",
+					"disabledAt",
+					"disabledReason",
+					"events",
+					"failingSince",
+					"host",
+					"id",
+					"includeFileNames",
+					"kind",
+					"name",
+					"secret"
+				]
+			},
+			"NewWebhookSecret": {
+				"type": "object",
+				"properties": {
+					"secret": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"secret"
+				]
+			},
+			"WebhookDelivery": {
+				"type": "object",
+				"properties": {
+					"attempts": {
+						"type": "integer"
+					},
+					"createdAt": {
+						"type": "string",
+						"pattern": "^(?:[+-]?(?:\\d{4}(?:-(?:(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|1\\d|2[0-8]))?|(?:0[13-9]|1[0-2])-(?:29|30)|(?:0[13578]|1[02])-31)|(?:(?:0[1-9]|1[0-2])(?:0[1-9]|1\\d|2[0-8])|(?:0[13-9]|1[0-2])(?:29|30)|(?:0[13578]|1[02])31)|-?(?:W(?:0[1-9]|[1-4]\\d|5[0-2])(?:-?[1-7])?|00[1-9]|0[1-9]\\d|[12]\\d\\d|3(?:[0-5]\\d|6[0-5])))?|(?:\\d\\d(?:0[48]|[2468][048]|[13579][26])|(?:[02468][048]|[13579][26])00)(?:-02-29|0229|-?366))|\\+?(?:(?:[02468][048]|[13579][26])(?:0[49]|15|2[06]|3[27]|4[38]|54|6[05]|7[16]|8[28]|9[39])|(?:[02468][159]|[13579][37])(?:05|1[16]|2[28]|3[39]|44|5[06]|6[17]|7[28]|8[49]|95)|(?:[02468][26]|[13579][048])(?:0[17]|1[28]|2[49]|35|4[06]|5[27]|6[38]|74|8[05]|9[16])|(?:[02468][37]|[13579][159])(?:[27]0|[38]1|[49]2|[05]3|[16]4|25|[37]6|87|[049]8|59))-?W53(?:-?[1-7])?)(?:T(?:(?:[01]\\d|2[0-3])(?:(?::[0-5]\\d){1,2}|(?:[0-5]\\d){1,2})?(?:[,.]\\d+)?|24(?::00(?::00)?|00(?:00)?)(?:[,.]0+)?)(?:[Zz]|[+-](?:[01]\\d|2[0-3])(?::?[0-5]\\d)?)?)?$",
+						"format": "date-time"
+					},
+					"eventId": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"eventType": {
+						"type": "string"
+					},
+					"finishedAt": {
+						"anyOf": [
+							{
+								"type": "string",
+								"pattern": "^(?:[+-]?(?:\\d{4}(?:-(?:(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|1\\d|2[0-8]))?|(?:0[13-9]|1[0-2])-(?:29|30)|(?:0[13578]|1[02])-31)|(?:(?:0[1-9]|1[0-2])(?:0[1-9]|1\\d|2[0-8])|(?:0[13-9]|1[0-2])(?:29|30)|(?:0[13578]|1[02])31)|-?(?:W(?:0[1-9]|[1-4]\\d|5[0-2])(?:-?[1-7])?|00[1-9]|0[1-9]\\d|[12]\\d\\d|3(?:[0-5]\\d|6[0-5])))?|(?:\\d\\d(?:0[48]|[2468][048]|[13579][26])|(?:[02468][048]|[13579][26])00)(?:-02-29|0229|-?366))|\\+?(?:(?:[02468][048]|[13579][26])(?:0[49]|15|2[06]|3[27]|4[38]|54|6[05]|7[16]|8[28]|9[39])|(?:[02468][159]|[13579][37])(?:05|1[16]|2[28]|3[39]|44|5[06]|6[17]|7[28]|8[49]|95)|(?:[02468][26]|[13579][048])(?:0[17]|1[28]|2[49]|35|4[06]|5[27]|6[38]|74|8[05]|9[16])|(?:[02468][37]|[13579][159])(?:[27]0|[38]1|[49]2|[05]3|[16]4|25|[37]6|87|[049]8|59))-?W53(?:-?[1-7])?)(?:T(?:(?:[01]\\d|2[0-3])(?:(?::[0-5]\\d){1,2}|(?:[0-5]\\d){1,2})?(?:[,.]\\d+)?|24(?::00(?::00)?|00(?:00)?)(?:[,.]0+)?)(?:[Zz]|[+-](?:[01]\\d|2[0-3])(?::?[0-5]\\d)?)?)?$",
+								"format": "date-time"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"id": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"jobId": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "a UUID",
+								"format": "uuid",
+								"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"lastError": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"lastStatusCode": {
+						"anyOf": [
+							{
+								"type": "integer"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"nextAttemptAt": {
+						"type": "string",
+						"pattern": "^(?:[+-]?(?:\\d{4}(?:-(?:(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|1\\d|2[0-8]))?|(?:0[13-9]|1[0-2])-(?:29|30)|(?:0[13578]|1[02])-31)|(?:(?:0[1-9]|1[0-2])(?:0[1-9]|1\\d|2[0-8])|(?:0[13-9]|1[0-2])(?:29|30)|(?:0[13578]|1[02])31)|-?(?:W(?:0[1-9]|[1-4]\\d|5[0-2])(?:-?[1-7])?|00[1-9]|0[1-9]\\d|[12]\\d\\d|3(?:[0-5]\\d|6[0-5])))?|(?:\\d\\d(?:0[48]|[2468][048]|[13579][26])|(?:[02468][048]|[13579][26])00)(?:-02-29|0229|-?366))|\\+?(?:(?:[02468][048]|[13579][26])(?:0[49]|15|2[06]|3[27]|4[38]|54|6[05]|7[16]|8[28]|9[39])|(?:[02468][159]|[13579][37])(?:05|1[16]|2[28]|3[39]|44|5[06]|6[17]|7[28]|8[49]|95)|(?:[02468][26]|[13579][048])(?:0[17]|1[28]|2[49]|35|4[06]|5[27]|6[38]|74|8[05]|9[16])|(?:[02468][37]|[13579][159])(?:[27]0|[38]1|[49]2|[05]3|[16]4|25|[37]6|87|[049]8|59))-?W53(?:-?[1-7])?)(?:T(?:(?:[01]\\d|2[0-3])(?:(?::[0-5]\\d){1,2}|(?:[0-5]\\d){1,2})?(?:[,.]\\d+)?|24(?::00(?::00)?|00(?:00)?)(?:[,.]0+)?)(?:[Zz]|[+-](?:[01]\\d|2[0-3])(?::?[0-5]\\d)?)?)?$",
+						"format": "date-time"
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"delivered",
+							"failed",
+							"queued",
+							"waiting"
+						]
+					}
+				},
+				"required": [
+					"attempts",
+					"createdAt",
+					"eventId",
+					"eventType",
+					"finishedAt",
+					"id",
+					"jobId",
+					"lastError",
+					"lastStatusCode",
+					"nextAttemptAt",
+					"status"
+				]
+			},
+			"QueuedWebhookDelivery": {
+				"type": "object",
+				"properties": {
+					"deliveryId": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					}
+				},
+				"required": [
+					"deliveryId"
+				]
+			},
+			"Done": {
+				"type": "object",
+				"properties": {
+					"ok": {
+						"type": "boolean",
+						"const": true
+					}
+				},
+				"required": [
+					"ok"
+				]
+			},
+			"File": {
+				"type": "object",
+				"properties": {
+					"createdAt": {
+						"type": "string"
+					},
+					"departmentId": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"expiresAt": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"format": {
+						"type": "string"
+					},
+					"id": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"kind": {
+						"type": "string",
+						"enum": [
+							"input",
+							"result"
+						]
+					},
+					"name": {
+						"type": "string"
+					},
+					"ownerId": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "a UUID",
+								"format": "uuid",
+								"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"size": {
+						"type": "number"
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"deleted",
+							"quarantined",
+							"ready",
+							"uploading"
+						]
+					}
+				},
+				"required": [
+					"createdAt",
+					"departmentId",
+					"expiresAt",
+					"format",
+					"id",
+					"kind",
+					"name",
+					"ownerId",
+					"size",
+					"status"
+				]
+			},
+			"Upload": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"partBytes": {
+						"type": "number"
+					},
+					"parts": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"number": {
+									"type": "number"
+								},
+								"size": {
+									"type": "number"
+								},
+								"url": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"number",
+								"size",
+								"url"
+							]
+						}
+					},
+					"done": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"etag": {
+									"type": "string"
+								},
+								"number": {
+									"type": "number"
+								}
+							},
+							"required": [
+								"etag",
+								"number"
+							]
+						}
+					}
+				},
+				"required": [
+					"id",
+					"partBytes",
+					"parts"
+				]
+			},
+			"Job": {
+				"type": "object",
+				"properties": {
+					"cancelledCount": {
+						"type": "number"
+					},
+					"completedCount": {
+						"type": "number"
+					},
+					"createdAt": {
+						"type": "string"
+					},
+					"createdById": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "a UUID",
+								"format": "uuid",
+								"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"departmentId": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"failedCount": {
+						"type": "number"
+					},
+					"finishedAt": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"id": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"keepHours": {
+						"type": "number"
+					},
+					"serviceAccountId": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "a UUID",
+								"format": "uuid",
+								"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"active",
+							"cancelled",
+							"completed",
+							"failed"
+						]
+					},
+					"stopReason": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"stoppedById": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "a UUID",
+								"format": "uuid",
+								"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"taskCount": {
+						"type": "number"
+					}
+				},
+				"required": [
+					"cancelledCount",
+					"completedCount",
+					"createdAt",
+					"createdById",
+					"departmentId",
+					"failedCount",
+					"finishedAt",
+					"id",
+					"keepHours",
+					"serviceAccountId",
+					"status",
+					"stopReason",
+					"stoppedById",
+					"taskCount"
+				]
+			},
+			"NamedJob": {
+				"type": "object",
+				"properties": {
+					"cancelledCount": {
+						"type": "number"
+					},
+					"completedCount": {
+						"type": "number"
+					},
+					"createdAt": {
+						"type": "string"
+					},
+					"createdById": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "a UUID",
+								"format": "uuid",
+								"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"departmentId": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"failedCount": {
+						"type": "number"
+					},
+					"finishedAt": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"id": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"keepHours": {
+						"type": "number"
+					},
+					"serviceAccountId": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "a UUID",
+								"format": "uuid",
+								"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"startedBy": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"id": {
+										"type": "string",
+										"description": "a UUID",
+										"format": "uuid",
+										"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+									},
+									"isService": {
+										"type": "boolean"
+									},
+									"name": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"id",
+									"isService",
+									"name"
+								]
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"active",
+							"cancelled",
+							"completed",
+							"failed"
+						]
+					},
+					"stopReason": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"stoppedBy": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"id": {
+										"type": "string",
+										"description": "a UUID",
+										"format": "uuid",
+										"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+									},
+									"name": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"id",
+									"name"
+								]
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"stoppedById": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "a UUID",
+								"format": "uuid",
+								"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"taskCount": {
+						"type": "number"
+					}
+				},
+				"required": [
+					"cancelledCount",
+					"completedCount",
+					"createdAt",
+					"createdById",
+					"departmentId",
+					"failedCount",
+					"finishedAt",
+					"id",
+					"keepHours",
+					"serviceAccountId",
+					"startedBy",
+					"status",
+					"stopReason",
+					"stoppedBy",
+					"stoppedById",
+					"taskCount"
+				]
+			},
+			"ListedJob": {
+				"type": "object",
+				"properties": {
+					"cancelledCount": {
+						"type": "number"
+					},
+					"completedCount": {
+						"type": "number"
+					},
+					"createdAt": {
+						"type": "string"
+					},
+					"createdById": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "a UUID",
+								"format": "uuid",
+								"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"departmentId": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"failedCount": {
+						"type": "number"
+					},
+					"finishedAt": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"firstFileName": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"id": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"keepHours": {
+						"type": "number"
+					},
+					"serviceAccountId": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "a UUID",
+								"format": "uuid",
+								"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"startedBy": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"id": {
+										"type": "string",
+										"description": "a UUID",
+										"format": "uuid",
+										"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+									},
+									"isService": {
+										"type": "boolean"
+									},
+									"name": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"id",
+									"isService",
+									"name"
+								]
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"active",
+							"cancelled",
+							"completed",
+							"failed"
+						]
+					},
+					"stopReason": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"stoppedBy": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"id": {
+										"type": "string",
+										"description": "a UUID",
+										"format": "uuid",
+										"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+									},
+									"name": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"id",
+									"name"
+								]
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"stoppedById": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "a UUID",
+								"format": "uuid",
+								"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"targetFormats": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"taskCount": {
+						"type": "number"
+					}
+				},
+				"required": [
+					"cancelledCount",
+					"completedCount",
+					"createdAt",
+					"createdById",
+					"departmentId",
+					"failedCount",
+					"finishedAt",
+					"firstFileName",
+					"id",
+					"keepHours",
+					"serviceAccountId",
+					"startedBy",
+					"status",
+					"stopReason",
+					"stoppedBy",
+					"stoppedById",
+					"targetFormats",
+					"taskCount"
+				]
+			},
+			"Task": {
+				"type": "object",
+				"properties": {
+					"errorCode": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"finishedAt": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"id": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"inputFileId": {
+						"type": "string",
+						"description": "a UUID",
+						"format": "uuid",
+						"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+					},
+					"inputName": {
+						"type": "string"
+					},
+					"options": {
+						"type": "object",
+						"properties": {}
+					},
+					"progress": {
+						"type": "number"
+					},
+					"resultFileId": {
+						"anyOf": [
+							{
+								"type": "string",
+								"description": "a UUID",
+								"format": "uuid",
+								"pattern": "^(?:[\\dA-Fa-f]{8}-[\\dA-Fa-f]{4}-[1-8][\\dA-Fa-f]{3}-[89ABab][\\dA-Fa-f]{3}-[\\dA-Fa-f]{12}|0{8}-(?:0{4}-){3}0{12}|[Ff]{8}-(?:[Ff]{4}-){3}[Ff]{12})$"
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"status": {
+						"type": "string",
+						"enum": [
+							"cancelled",
+							"completed",
+							"failed",
+							"queued",
+							"running",
+							"waiting"
+						]
+					},
+					"targetFormat": {
+						"type": "string"
+					}
+				},
+				"required": [
+					"errorCode",
+					"finishedAt",
+					"id",
+					"inputFileId",
+					"inputName",
+					"options",
+					"progress",
+					"resultFileId",
+					"status",
+					"targetFormat"
+				]
+			},
+			"Formats": {
+				"type": "object",
+				"properties": {
+					"conversions": {
+						"type": "array",
+						"items": {
+							"type": "object",
+							"properties": {
+								"family": {
+									"type": "string"
+								},
+								"from": {
+									"type": "array",
+									"items": {
+										"type": "string"
+									}
+								},
+								"options": {
+									"type": "array",
+									"items": {
+										"type": "string"
+									}
+								},
+								"to": {
+									"type": "array",
+									"items": {
+										"type": "string"
+									}
+								}
+							},
+							"required": [
+								"family",
+								"from",
+								"options",
+								"to"
+							]
+						}
+					},
+					"options": {
+						"type": "object",
+						"properties": {}
+					}
+				},
+				"required": [
+					"conversions",
+					"options"
+				]
+			}
+		},
+		"securitySchemes": {
+			"accessCookie": {
+				"type": "apiKey",
+				"in": "cookie",
+				"name": "access_token",
+				"description": "The access token (a lacewing at+jwt, HS256), set httpOnly, Secure and SameSite by the auth routes. A browser sends it without being asked. When both arrive, the cookie wins over a bearer header."
+			},
+			"bearerAuth": {
+				"type": "http",
+				"scheme": "bearer",
+				"bearerFormat": "JWT",
+				"description": "The same access token in `Authorization: Bearer <token>` (strict RFC 6750), for callers that are not a browser."
+			},
+			"refreshCookie": {
+				"type": "apiKey",
+				"in": "cookie",
+				"name": "refresh_token",
+				"description": "An opaque, single-use refresh token, httpOnly. Only refresh and logout read it."
+			},
+			"csrfCookie": {
+				"type": "apiKey",
+				"in": "cookie",
+				"name": "csrf_token",
+				"description": "The readable half of the double-submit pair, minted with every session. A second csrf_token cookie in the same request is refused outright."
+			},
+			"csrfHeader": {
+				"type": "apiKey",
+				"in": "header",
+				"name": "x-csrf-token",
+				"description": "Must equal the csrf_token cookie on every non-GET request whose access token came in the cookie. Missing or different is a 403 before the body is read."
+			}
+		}
+	}
+}

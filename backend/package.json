@@ -1,0 +1,63 @@
+{
+	"name": "@paperwasp/backend",
+	"version": "1.0.0",
+	"private": true,
+	"license": "ISC",
+	"type": "module",
+	"exports": {
+		"./trpc": "./src/trpc/routers/index.ts",
+		"./permissions": "./src/auth/permissions.ts",
+		"./catalogue": "./src/conversions/catalogue.ts"
+	},
+	"scripts": {
+		"dev": "bun run --watch src/index.ts",
+		"start": "bun run src/index.ts",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"test:coverage": "vitest run --coverage",
+		"typecheck": "tsc --noEmit",
+		"openapi": "bun run src/openapi/generate.ts",
+		"db:generate": "drizzle-kit generate",
+		"db:migrate": "bun run src/cli/migrate.ts",
+		"db:studio": "drizzle-kit studio",
+		"start:gateway": "bun run src/gateway.ts",
+		"start:dispatcher": "bun run src/dispatcher.ts",
+		"start:notifier": "bun run src/notifier.ts",
+		"start:sealer": "bun run src/sealer.ts",
+		"verify-audit": "bun run src/cli/verifyAudit.ts",
+		"db:roles": "bun run src/cli/databaseRoles.ts",
+		"start:admin": "SURFACE=admin PORT=3001 bun run src/index.ts",
+		"create-bucket": "bun run src/cli/createBucket.ts",
+		"create-owner": "bun run src/cli/createOwner.ts"
+	},
+	"dependencies": {
+		"@aws-sdk/client-s3": "^3.1200.0",
+		"@aws-sdk/s3-request-presigner": "^3.1200.0",
+		"@cloudamqp/amqp-client": "^4.1.2",
+		"@elysiajs/cors": "^1.4.3",
+		"@elysiajs/openapi": "^1.4.17",
+		"@trpc/server": "^11.37.2",
+		"arktype": "^3.0.11",
+		"cookie": "^2.0.2",
+		"drizzle-orm": "^0.45.4",
+		"elysia": "^1.4.34",
+		"file-type": "^22.4.0",
+		"ipaddr.js": "^2.5.0",
+		"lacewing": "^4.0.1",
+		"nodemailer": "^11.4.1",
+		"otpauth": "^9.6.0",
+		"pg": "^8.23.1",
+		"pino": "^10.4.0",
+		"pino-pretty": "^13.2.0",
+		"standardwebhooks": "^1.4.2"
+	},
+	"devDependencies": {
+		"@electric-sql/pglite": "^0.6.4",
+		"@types/bun": "^1.5.0",
+		"@types/pg": "^8.23.1",
+		"@vitest/coverage-v8": "^5.1.2",
+		"drizzle-kit": "^0.31.11",
+		"vitest": "^5.1.2",
+		"@types/nodemailer": "^8.0.2"
+	}
+}

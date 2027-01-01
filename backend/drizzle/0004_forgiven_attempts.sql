@@ -1,0 +1,1 @@
+ALTER TABLE "tasks" ADD COLUMN "forgiven_attempts" integer DEFAULT 0 NOT NULL;
