@@ -14,7 +14,7 @@ import {
 	overdueSeconds,
 } from "./dispatch/expire";
 import { releaseTasks } from "./dispatch/release";
-import { buryTask, repairTasks } from "./dispatch/repair";
+import { buryTask, repairTasks, resendLost } from "./dispatch/repair";
 import { countUsage, measureStorage } from "./dispatch/usage";
 import { limitsFor } from "./gateway/tasks";
 import { logger as log } from "./lib/logger";
@@ -73,6 +73,7 @@ const total = (counts: object) =>
 	Object.values(counts).reduce((sum: number, count: number) => sum + count, 0);
 
 count("paperwasp_expiry_failures_total", {}, 0);
+for (const queue of QUEUES) count("paperwasp_lost_messages_total", { queue }, 0);
 reportBacklog(db);
 gauge("paperwasp_overdue_file_seconds", async () => [[{}, await overdueSeconds(db)] as const]);
 serveMetrics(pool, log);
@@ -93,6 +94,9 @@ async function bringUsageUpToDate(): Promise<number> {
 log.info({ event: "dispatcher.started" }, "dispatcher started");
 await Promise.all([
 	every(RELEASE_EVERY_MS, "release", async () => {
+		// Tasks marked as sent now would only have to be put back.
+		if (!broker.connected()) return 0;
+
 		let released = 0;
 
 		for (const queue of QUEUES) {
@@ -104,11 +108,16 @@ await Promise.all([
 		return released;
 	}),
 	every(RELEASE_EVERY_MS, "deliveries", async () => {
+		if (!broker.connected()) return 0;
+
 		const sent: unknown = await dispatchDeliveries(db, broker.publish);
 
 		return typeof sent === "number" ? sent : 0;
 	}),
 	every(REPAIR_EVERY_MS, "repair", () => repairTasks(db)),
+	every(REPAIR_EVERY_MS, "resend", async () =>
+		broker.connected() ? resendLost(db, await broker.heal()) : 0,
+	),
 	every(EXPIRE_EVERY_MS, "expiry", () => expireFiles(db, storage, log)),
 	every(HISTORY_EVERY_MS, "shorter_retention", () => expireOutlived(db)),
 	every(CLEANUP_EVERY_MS, "approval_expiry", () =>

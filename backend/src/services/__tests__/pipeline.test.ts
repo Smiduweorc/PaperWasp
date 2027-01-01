@@ -12,7 +12,7 @@ import {
 } from "../../db/schema";
 import { expireFiles, overdueSeconds } from "../../dispatch/expire";
 import { releaseTasks } from "../../dispatch/release";
-import { buryTask, repairTasks } from "../../dispatch/repair";
+import { buryTask, repairTasks, resendLost } from "../../dispatch/repair";
 import { createGateway } from "../../gateway/app";
 import { logger } from "../../lib/logger";
 import { type Browser, World } from "../../test/world";
@@ -392,6 +392,22 @@ describe("Dispatcher", () => {
 
 		expect(await repairTasks(world.db)).toBe(1);
 		await release();
+		expect((await claim(lost)).status).toBe(401);
+		expect((await claim(next())).status).toBe(200);
+	});
+
+	it("sends again after a minute what RabbitMQ no longer has", async () => {
+		await ada.ok("jobs.create", newJob([await upload(), await upload()]));
+		await release(2);
+		const [lost] = sent.splice(0) as [Message, Message];
+		const ready = (messages: number) =>
+			resendLost(world.db, new Map([["convert.image", messages]]));
+		expect(await ready(0)).toBe(0);
+
+		await world.db.update(tasks).set({ queuedAt: new Date(Date.now() - 61_000) });
+		expect(await ready(2)).toBe(0);
+		expect(await ready(1)).toBe(2);
+		expect(await release(2)).toBe(2);
 		expect((await claim(lost)).status).toBe(401);
 		expect((await claim(next())).status).toBe(200);
 	});

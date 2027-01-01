@@ -46,9 +46,12 @@ jobs:
 
       # Most tests use PGlite, a PostgreSQL inside the process. Those about roles, row-level
       # security and two connections at once need the server above, and are skipped without it.
+      - name: Start RabbitMQ
+        run: docker compose up --detach --wait rabbitmq
       - name: Test
         run: bun run test
         env:
+          TEST_AMQP_URL: amqp://paperwasp:paperwasp@localhost:5672
           TEST_POSTGRES_URL: postgres://postgres:test@localhost:5432/postgres
 
   worker:

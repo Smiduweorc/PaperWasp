@@ -46,7 +46,7 @@ bun run lint && bun run test
 
 `bun run help` lists all tasks. Each is defined once, in `scripts/tasks.sh`, and the git hooks and CI call that script. `lint` and `test` cover the Go worker too when Go is installed.
 
-The tests use an in-process PostgreSQL and need no Docker. Those about database roles and row-level security are skipped, unless `TEST_POSTGRES_URL` names a PostgreSQL 19 server as its superuser. Two more sets run in CI, and here with the services of `bun run db:up`:
+The tests use an in-process PostgreSQL and need no Docker. Those about database roles and row-level security are skipped, unless `TEST_POSTGRES_URL` names a PostgreSQL 19 server as its superuser. Those about a lost or emptied RabbitMQ need `TEST_AMQP_URL`. Two more sets run in CI, and here with the services of `bun run db:up`:
 
 ```sh
 (cd frontend && bunx playwright install chromium)

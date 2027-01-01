@@ -8,6 +8,7 @@ const METRICS = {
 	paperwasp_task_attempts_total: ["counter", "Attempts that ended, by family and outcome."],
 	paperwasp_tasks_ended_total: ["counter", "Tasks that are over for good, by outcome."],
 	paperwasp_tasks_released_total: ["counter", "Tasks handed to RabbitMQ, by queue."],
+	paperwasp_lost_messages_total: ["counter", "Tasks sent again, as RabbitMQ lost them."],
 	paperwasp_tasks: ["gauge", "Tasks that are not over, by queue and status."],
 	paperwasp_oldest_waiting_task_seconds: ["gauge", "Age of the oldest waiting task, by queue."],
 	paperwasp_round_failures_total: ["counter", "Dispatcher rounds that failed, by kind of work."],

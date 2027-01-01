@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Transaction } from "../auth/revocation";
 import type { Queue } from "../conversions/catalogue";
 import type { Database } from "../db";
@@ -106,12 +106,23 @@ async function markQueued(tx: Transaction, ids: readonly string[]): Promise<Rele
 	});
 }
 
-/** Puts a task back that RabbitMQ did not take. */
-async function putBack(db: Database, { id, attempt }: Released): Promise<void> {
+/** Puts back what RabbitMQ did not take. All at once, so that a failure cannot leave a part. */
+async function putBack(db: Database, released: readonly Released[]): Promise<void> {
+	// A token belongs to one release, so a task that was sent again since is left alone.
+	const hashes = released.map(({ token }) => sha256(token));
 	await db
 		.update(tasks)
 		.set({ status: "waiting", queuedAt: null, tokenHash: null })
-		.where(and(eq(tasks.id, id), eq(tasks.attempt, attempt), eq(tasks.status, "queued")));
+		.where(
+			and(
+				inArray(
+					tasks.id,
+					released.map(({ id }) => id),
+				),
+				inArray(tasks.tokenHash, hashes),
+				eq(tasks.status, "queued"),
+			),
+		);
 }
 
 /**
@@ -148,8 +159,8 @@ export async function releaseTasks(
 	);
 	const failed = released.filter((_, index) => sent[index]?.status === "rejected");
 
-	for (const task of failed) await putBack(db, task);
 	if (failed.length > 0) {
+		await putBack(db, failed);
 		log.warn(
 			{ event: "release.failed", queue, count: failed.length },
 			"RabbitMQ took no tasks",
