@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
-import { INPUT_FORMATS } from "../catalogue";
+import { findConversion, INPUT_FORMATS, TARGET_FORMATS } from "../catalogue";
 import { CHECKED_BYTES, contentMatches, formatFromName, mismatchMessage } from "../formats";
 
 const folder = new URL("../../../../worker/internal/e2e/fixtures/", import.meta.url);
@@ -11,6 +11,17 @@ it("has a real file of every format", async () => {
 	const names = await readdir(folder);
 
 	expect(INPUT_FORMATS.filter((format) => !names.includes(`${format}.${format}`))).toEqual([]);
+});
+
+it("has as many formats as the README says", async () => {
+	const readme = await readFile(new URL("../../../../README.md", import.meta.url), "utf8");
+	const conversions = INPUT_FORMATS.flatMap((from) =>
+		TARGET_FORMATS.filter((to) => findConversion(from, to)),
+	);
+
+	expect(readme).toContain(
+		`Reads ${INPUT_FORMATS.length} formats and writes ${TARGET_FORMATS.length}, in ${conversions.length} [`,
+	);
 });
 
 it.each([...INPUT_FORMATS])("accepts a real %s file by its first bytes", async (format) => {

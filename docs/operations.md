@@ -44,6 +44,45 @@ To try PaperWasp on a machine without gVisor, use `./setup.sh --trial`. Converte
 
 Ubuntu 23.10 and later forbid the user namespaces that bubblewrap needs, and the workers then stop with `the sandbox does not hold`. For a trial there, allow them with `sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0`. This applies to the whole machine until it restarts.
 
+### Ubuntu, step by step
+
+For Ubuntu 24.04 on a server of its own. Point the three host names to it first, and open ports 80 and 443.
+
+1. Install [Docker from its own repository](https://docs.docker.com/engine/install/ubuntu/#install-using-the-repository), not Ubuntu's `docker.io`.
+
+2. Install gVisor, and register it with the argument that the virus scan needs:
+
+   ```sh
+   curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+   echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" |
+   	sudo tee /etc/apt/sources.list.d/gvisor.list
+   sudo apt-get update && sudo apt-get install --yes runsc git
+   sudo runsc install -- --host-uds=open
+   sudo systemctl restart docker
+   docker run --rm --runtime runsc hello-world
+   ```
+
+   The restart also restarts the other containers on the server. `/etc/docker/daemon.json` must now show `--host-uds=open`.
+
+3. Get PaperWasp and run `setup.sh` as above. `TLS` with an email address gets certificates from Let's Encrypt:
+
+   ```sh
+   git clone https://github.com/Smiduweorc/PaperWasp.git && cd PaperWasp/deploy/compose
+   TLS=you@example.com APP_HOST=... ADMIN_HOST=... FILES_HOST=... SMTP_URL=... MAIL_FROM=... ./setup.sh
+   ```
+
+   All three names need a public DNS record for that, the one of the admin panel too. The panel itself stays closed.
+
+4. Confirm the backup of the secrets, then build, start and create the owner, as above.
+
+5. Check it. `docker compose ps --all` shows every process as running or healthy, and `migrate`, `buckets` and `proxy-volume` as exited with 0. `docker compose logs worker-image` ends with `consuming`.
+
+6. Open the admin panel through SSH. On your own computer, add `127.0.0.1 admin.example.com` to the hosts file, run `ssh -L 8444:127.0.0.1:8444 you@server` and open `https://admin.example.com:8444`.
+
+7. Convert a file, then set up the [backup](#back-up) and the [alerts](#watch-it).
+
+Docker opens its ports past `ufw`. Use the firewall of your hosting provider, or `PUBLIC_BIND` and `ADMIN_BIND`.
+
 ### The virus scan
 
 ClamAV scans every file before it is converted. Pictures, sound and films go to it in overlapping pieces of 256 MiB, and those over that size are then read as a whole by YARA-X. Documents go to ClamAV as a whole, up to 2000 MiB. The admin panel has the settings for this under Settings.
