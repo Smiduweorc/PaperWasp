@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -40,6 +41,22 @@ func TestContentDecides(t *testing.T) {
 		{"doc", "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", false},
 		{"mobi", "BOOKMOBI", false},
 		{"unknown", "x", false},
+		{"ts", "G" + strings.Repeat("\x01", 187) + "G" + strings.Repeat("\x01", 187) + "G", true},
+		{"ts", "GIF89a", false},
+		{"flv", "FLV\x01\x05", true},
+		{"wmv", "RIFF\x00\x00\x00\x00AVI ", false},
+		{"mpg", "\x00\x00\x01\xba\x44", true},
+		{"aiff", "FORM\x00\x00\x00\x00AIFC", true},
+		{"aiff", "FORM\x00\x00\x00\x008SVX", false},
+		{"amr", "#!AMR\n", true},
+		{"vtt", "\xef\xbb\xbfWEBVTT\n", true},
+		{"vtt", "#EXTM3U\n", false},
+		{"ass", "[Script Info]\n", true},
+		{"ass", "ffconcat version 1.0", false},
+		{"srt", "a\x00b", false},
+		{"srt", "", false},
+		{"srt", "1\n00:00:00,000 --> 00:00:01,000\nHi\n", true},
+		{"vtt", "\xff\xfeW\x00E\x00B\x00V\x00T\x00T\x00", true},
 	}
 	for _, c := range cases {
 		path := filepath.Join(t.TempDir(), "input")

@@ -71,11 +71,11 @@ func (b *budget) spend(depth int) error {
 }
 
 var dataReaders = map[string]func([]byte) (any, error){
-	"json": readJSON, "yaml": readYAML, "toml": readTOML, "csv": readCSV, "xml": readXML,
+	"json": readJSON, "jsonl": readJSONLines, "yaml": readYAML, "toml": readTOML, "csv": readCSV, "tsv": readTSV, "xml": readXML,
 }
 
 var dataWriters = map[string]func(*bytes.Buffer, any) error{
-	"json": writeJSON, "yaml": writeYAML, "toml": writeTOML, "csv": writeCSV, "xml": writeXML,
+	"json": writeJSON, "jsonl": writeJSONLines, "yaml": writeYAML, "toml": writeTOML, "csv": writeCSV, "tsv": writeTSV, "xml": writeXML,
 }
 
 func convertData(job Job) error {

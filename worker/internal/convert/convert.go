@@ -66,9 +66,12 @@ type group struct {
 
 var (
 	pictures      = []string{"png", "jpeg", "webp", "avif", "tiff", "gif"}
-	video         = []string{"mp4", "mov", "mkv", "webm", "avi"}
-	audio         = []string{"mp3", "wav", "flac", "ogg", "opus", "m4a"}
-	data          = []string{"json", "yaml", "toml", "csv", "xml"}
+	video         = []string{"mp4", "mov", "mkv", "webm", "avi", "ts", "flv", "wmv", "mpg", "3gp", "ogv"}
+	videoTargets  = []string{"mp4", "mkv", "webm", "mov", "avi", "ts"}
+	audioTargets  = []string{"mp3", "wav", "flac", "ogg", "opus", "m4a", "aac", "aiff", "ac3", "wma"}
+	audio         = slices.Concat(audioTargets, []string{"amr", "caf", "m4b", "mka"})
+	subtitles     = []string{"srt", "vtt", "ass"}
+	data          = []string{"json", "jsonl", "yaml", "toml", "csv", "tsv", "xml"}
 	textDocuments = []string{"docx", "doc", "odt", "rtf"}
 )
 
@@ -82,8 +85,10 @@ var groups = []group{
 	{[]string{"md", "html"}, []string{"docx", "odt", "html", "md", "txt"}, markup},
 	{[]string{"pdf"}, []string{"txt"}, pdfText},
 	{[]string{"pdf"}, []string{"png", "jpeg"}, pdfPages},
-	{video, []string{"mp4", "mkv", "webm"}, transcodeVideo},
-	{slices.Concat(video, audio), audio, transcodeAudio},
+	{video, videoTargets, transcodeVideo},
+	{video, []string{"gif"}, animate},
+	{slices.Concat(video, audio), audioTargets, transcodeAudio},
+	{subtitles, subtitles, transcodeSubtitles},
 	{[]string{"epub", "mobi", "azw3", "fb2"}, []string{"epub", "mobi", "azw3", "pdf", "txt"}, ebook},
 	{data, data, convertData},
 }

@@ -18,11 +18,17 @@ var demuxers = map[string]string{
 	"mp4": "mov", "mov": "mov", "m4a": "mov",
 	"mkv": "matroska", "webm": "matroska",
 	"avi": "avi", "mp3": "mp3", "wav": "wav", "flac": "flac", "ogg": "ogg", "opus": "ogg",
+	"ts": "mpegts", "flv": "flv", "wmv": "asf", "mpg": "mpeg", "3gp": "mov", "ogv": "ogg",
+	"aac": "aac", "aiff": "aiff", "ac3": "ac3", "wma": "asf", "amr": "amr", "caf": "caf",
+	"m4b": "mov", "mka": "matroska", "srt": "srt", "vtt": "webvtt", "ass": "ass",
 }
 
 var videoCodecs = map[string][]string{
 	"mp4":  {"-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-movflags", "+faststart", "-f", "mp4"},
 	"mkv":  {"-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-f", "matroska"},
+	"mov":  {"-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-movflags", "+faststart", "-f", "mov"},
+	"avi":  {"-c:v", "libx264", "-preset", "veryfast", "-c:a", "libmp3lame", "-f", "avi"},
+	"ts":   {"-c:v", "libx264", "-preset", "veryfast", "-c:a", "aac", "-f", "mpegts"},
 	"webm": {"-c:v", "libvpx-vp9", "-deadline", "realtime", "-cpu-used", "6", "-row-mt", "1", "-b:v", "0", "-c:a", "libopus", "-f", "webm"},
 }
 
@@ -33,6 +39,11 @@ var audioCodecs = map[string][]string{
 	"ogg":  {"-c:a", "libvorbis", "-f", "ogg"},
 	"opus": {"-c:a", "libopus", "-f", "opus"},
 	"m4a":  {"-c:a", "aac", "-movflags", "+faststart", "-f", "ipod"},
+	"aac":  {"-c:a", "aac", "-f", "adts"},
+	"aiff": {"-c:a", "pcm_s16be", "-f", "aiff"},
+	// AC-3 knows three sample rates.
+	"ac3": {"-c:a", "ac3", "-ar", "48000", "-f", "ac3"},
+	"wma": {"-c:a", "wmav2", "-f", "asf"},
 }
 
 // Lower is better and larger. The two codecs use different scales.
@@ -135,10 +146,38 @@ func transcodeAudio(job Job) error {
 		return fmt.Errorf("%w: it has no sound", errInvalid)
 	}
 	args := []string{"-map", "0:a:0", "-vn", "-sn", "-dn"}
-	if job.To != "wav" && job.To != "flac" {
+	if job.To != "wav" && job.To != "flac" && job.To != "aiff" {
 		args = append(args, bitrate(job, info.audioChannels())...)
 	}
 	return ffmpeg(job, info, append(args, audioCodecs[job.To]...))
+}
+
+func animate(job Job) error {
+	info, err := inspect(job)
+	if err != nil {
+		return err
+	}
+	if !info.hasVideo() {
+		return fmt.Errorf("%w: it has no picture", errInvalid)
+	}
+	height := 480
+	if job.Options.MaxHeight != nil {
+		height = *job.Options.MaxHeight
+	}
+	// Each picture gets its own palette, so none of them wait in memory for the last one.
+	filter := fmt.Sprintf("fps=10,scale=w=-1:h='min(ih,%d)',split[a][b];[a]palettegen=stats_mode=single[p];[b][p]paletteuse=new=1", height)
+	return ffmpeg(job, info, []string{"-map", "0:V:0", "-an", "-sn", "-dn", "-vf", filter, "-f", "gif"})
+}
+
+var subtitleCodecs = map[string][]string{
+	"srt": {"-c:s", "srt", "-f", "srt"},
+	"vtt": {"-c:s", "webvtt", "-f", "webvtt"},
+	"ass": {"-c:s", "ass", "-f", "ass"},
+}
+
+// transcodeSubtitles reports no progress: a subtitle file has no length to measure against.
+func transcodeSubtitles(job Job) error {
+	return ffmpeg(job, mediaInfo{}, append([]string{"-map", "0:s:0"}, subtitleCodecs[job.To]...))
 }
 
 func bitrate(job Job, channels int) []string {
@@ -182,7 +221,15 @@ func ffmpeg(job Job, info mediaInfo, output []string) error {
 	err = tool{job: job, path: "/usr/bin/ffmpeg", args: args, extra: progressWrite}.run()
 	progressWrite.Close()
 	<-done
-	return refused(err)
+	if err != nil {
+		return refused(err)
+	}
+	// A cut-off file can leave nothing to write, and ffmpeg still exits with 0.
+	written, err := os.Stat(outputPath)
+	if err == nil && written.Size() == 0 {
+		return fmt.Errorf("%w: nothing in it could be converted", errInvalid)
+	}
+	return err
 }
 
 // The supervisor reads percentages from file 4.

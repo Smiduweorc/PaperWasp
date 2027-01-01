@@ -1,3 +1,4 @@
+import { OTHER_NAMES } from "@paperwasp/backend/catalogue";
 import { queryOptions } from "@tanstack/react-query";
 
 /** The answer of GET /api/v1/formats, which the server checks every request against. */
@@ -27,23 +28,10 @@ export const catalogueQuery = queryOptions({
 	staleTime: Number.POSITIVE_INFINITY,
 });
 
-/** Other endings of the same format. The server has the same list in conversions/formats.ts. */
-const OTHER_ENDINGS: Record<string, string> = {
-	jpg: "jpeg",
-	jpe: "jpeg",
-	tif: "tiff",
-	heif: "heic",
-	htm: "html",
-	markdown: "md",
-	yml: "yaml",
-	oga: "ogg",
-	m4v: "mp4",
-};
-
 /** Undefined when files with this ending cannot be converted. */
 export function formatOf(catalogue: Catalogue, name: string): string | undefined {
 	const ending = /\.([a-z0-9]{1,8})$/i.exec(name)?.[1]?.toLowerCase() ?? "";
-	const format = OTHER_ENDINGS[ending] ?? ending;
+	const format = OTHER_NAMES[ending] ?? ending;
 
 	return catalogue.conversions.some(({ from }) => from.includes(format)) ? format : undefined;
 }
@@ -82,10 +70,12 @@ const USUAL: [RegExp, string[]][] = [
 	[/^(docx?|odt|rtf|xlsx?|ods|pptx?|odp)$/, ["pdf"]],
 	[/^(md|html)$/, ["docx"]],
 	[/^pdf$/, ["png", "txt"]],
-	[/^(mp4|mov|mkv|webm|avi)$/, ["mp4", "webm"]],
-	[/^(mp3|wav|flac|ogg|opus|m4a)$/, ["mp3", "wav"]],
+	[/^(mp4|mov|mkv|webm|avi|ts|flv|wmv|mpg|3gp|ogv)$/, ["mp4", "webm"]],
+	[/^(mp3|wav|flac|ogg|opus|m4a|aac|aiff|ac3|wma|amr|caf|m4b|mka)$/, ["mp3", "wav"]],
+	[/^(srt|ass)$/, ["vtt", "srt"]],
+	[/^vtt$/, ["srt"]],
 	[/^(epub|mobi|azw3|fb2)$/, ["epub", "pdf"]],
-	[/^(csv|yaml|toml|xml|json)$/, ["json", "csv"]],
+	[/^(csv|tsv|yaml|toml|xml|json|jsonl)$/, ["json", "csv"]],
 ];
 
 /** What was chosen last time for this format, or the usual choice. */

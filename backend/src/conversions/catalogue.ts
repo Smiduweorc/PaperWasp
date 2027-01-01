@@ -47,8 +47,53 @@ export const OPTIONS = {
 export type OptionName = keyof typeof OPTIONS;
 
 const PICTURES = ["png", "jpeg", "webp", "avif", "tiff", "gif"] as const;
-const VIDEO = ["mp4", "mov", "mkv", "webm", "avi"] as const;
-const AUDIO = ["mp3", "wav", "flac", "ogg", "opus", "m4a"] as const;
+const VIDEO = [
+	"mp4",
+	"mov",
+	"mkv",
+	"webm",
+	"avi",
+	"ts",
+	"flv",
+	"wmv",
+	"mpg",
+	"3gp",
+	"ogv",
+] as const;
+const VIDEO_TARGETS = ["mp4", "mkv", "webm", "mov", "avi", "ts"] as const;
+const AUDIO_TARGETS = [
+	"mp3",
+	"wav",
+	"flac",
+	"ogg",
+	"opus",
+	"m4a",
+	"aac",
+	"aiff",
+	"ac3",
+	"wma",
+] as const;
+const AUDIO = [...AUDIO_TARGETS, "amr", "caf", "m4b", "mka"] as const;
+const SUBTITLES = ["srt", "vtt", "ass"] as const;
+const DATA = ["json", "jsonl", "yaml", "toml", "csv", "tsv", "xml"] as const;
+
+/** Other file endings of a format. */
+export const OTHER_NAMES: Readonly<Record<string, string>> = {
+	jpg: "jpeg",
+	jpe: "jpeg",
+	tif: "tiff",
+	heif: "heic",
+	htm: "html",
+	markdown: "md",
+	yml: "yaml",
+	oga: "ogg",
+	m4v: "mp4",
+	aif: "aiff",
+	aifc: "aiff",
+	mpeg: "mpg",
+	ssa: "ass",
+	ndjson: "jsonl",
+};
 const TEXT_DOCUMENTS = ["docx", "doc", "odt", "rtf"] as const;
 
 export const GROUPS: readonly Group[] = [
@@ -83,22 +128,20 @@ export const GROUPS: readonly Group[] = [
 	{
 		family: "media",
 		from: VIDEO,
-		to: ["mp4", "mkv", "webm"],
+		to: VIDEO_TARGETS,
 		options: ["videoQuality", "maxHeight", "audioBitrate"],
 	},
-	{ family: "media", from: [...VIDEO, ...AUDIO], to: AUDIO, options: ["audioBitrate"] },
+	/** Without sound, at 10 pictures a second, 480 px high at most unless asked. */
+	{ family: "media", from: VIDEO, to: ["gif"], options: ["maxHeight"] },
+	{ family: "media", from: [...VIDEO, ...AUDIO], to: AUDIO_TARGETS, options: ["audioBitrate"] },
+	{ family: "media", from: SUBTITLES, to: SUBTITLES, options: [] },
 	{
 		family: "ebook",
 		from: ["epub", "mobi", "azw3", "fb2"],
 		to: ["epub", "mobi", "azw3", "pdf", "txt"],
 		options: [],
 	},
-	{
-		family: "data",
-		from: ["json", "yaml", "toml", "csv", "xml"],
-		to: ["json", "yaml", "toml", "csv", "xml"],
-		options: [],
-	},
+	{ family: "data", from: DATA, to: DATA, options: [] },
 ];
 
 export interface Conversion {

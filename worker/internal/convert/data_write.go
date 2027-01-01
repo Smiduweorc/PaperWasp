@@ -27,6 +27,21 @@ func writeJSON(output *bytes.Buffer, value any) error {
 	return nil
 }
 
+// writeJSONLines puts each entry of a list on its own line. Any other value is one line.
+func writeJSONLines(output *bytes.Buffer, value any) error {
+	list, ok := value.([]any)
+	if !ok {
+		list = []any{value}
+	}
+	for _, entry := range list {
+		if err := compactJSON(output, entry); err != nil {
+			return err
+		}
+		output.WriteByte('\n')
+	}
+	return nil
+}
+
 func compactJSON(output *bytes.Buffer, value any) error {
 	switch typed := value.(type) {
 	case number:
@@ -179,8 +194,16 @@ func tomlFrom(value any) (any, error) {
 	}
 }
 
-// writeCSV writes one row per object of a list. Columns come in the order they first appear.
 func writeCSV(output *bytes.Buffer, value any) error {
+	return writeTable(output, value, ',')
+}
+
+func writeTSV(output *bytes.Buffer, value any) error {
+	return writeTable(output, value, '\t')
+}
+
+// writeTable writes one row per object of a list. Columns come in the order they first appear.
+func writeTable(output *bytes.Buffer, value any, comma rune) error {
 	rows, err := csvRows(value)
 	if err != nil {
 		return err
@@ -196,6 +219,7 @@ func writeCSV(output *bytes.Buffer, value any) error {
 	}
 
 	writer := csv.NewWriter(output)
+	writer.Comma = comma
 	record := make([]string, len(columns.members))
 	for index, column := range columns.members {
 		record[index] = column.key

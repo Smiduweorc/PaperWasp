@@ -44,7 +44,7 @@ func TestSameCatalogueAsTheBackend(t *testing.T) {
 			}
 		}
 	}
-	if len(catalogue.Pairs) != 209 {
-		t.Errorf("%d pairs, the end-to-end tests ran 209: run them again and change this number", len(catalogue.Pairs))
+	if len(catalogue.Pairs) != 476 {
+		t.Errorf("%d pairs, the end-to-end tests ran 476: run them again and change this number", len(catalogue.Pairs))
 	}
 }

@@ -1,20 +1,8 @@
 import { fileTypeFromBuffer } from "file-type";
-import { INPUT_FORMATS } from "./catalogue";
+import { INPUT_FORMATS, OTHER_NAMES } from "./catalogue";
 
 /** How much of a file the check reads. */
 export const CHECKED_BYTES = 4_100;
-
-const OTHER_NAMES: Record<string, string> = {
-	jpg: "jpeg",
-	jpe: "jpeg",
-	tif: "tiff",
-	heif: "heic",
-	htm: "html",
-	markdown: "md",
-	yml: "yaml",
-	oga: "ogg",
-	m4v: "mp4",
-};
 
 /** What the detector may call a format it cannot tell apart from its relatives. */
 const SEEN_AS: Record<string, readonly string[]> = {
@@ -41,6 +29,12 @@ const SEEN_AS: Record<string, readonly string[]> = {
 	opus: ["opus", "ogg"],
 	mobi: ["mobi"],
 	azw3: ["mobi"],
+	ts: ["mts"],
+	wmv: ["asf"],
+	wma: ["asf"],
+	aiff: ["aif"],
+	m4b: ["m4b", "m4a", "mp4"],
+	mka: ["mkv", "webm"],
 	fb2: ["xml"],
 	svg: ["xml", "svg"],
 	html: ["xml", "html"],
@@ -57,6 +51,10 @@ const UNMARKED: ReadonlySet<string> = new Set([
 	"yaml",
 	"toml",
 	"csv",
+	"tsv",
+	"jsonl",
+	"srt",
+	"ass",
 	"txt",
 	"mobi",
 	"azw3",

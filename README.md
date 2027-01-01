@@ -19,7 +19,7 @@ Examples of such problems:
 
 ## Capability
 
-- Reads 42 formats and writes 33, in 209 [conversions](#formats), with LibreOffice, FFmpeg, ImageMagick, Calibre, Pandoc and others. Each runs in a sandbox without network. Files can have up to 10 GB unless an administrator changes the limit.
+- Reads 61 formats and writes 45, in 476 [conversions](#formats), with LibreOffice, FFmpeg, ImageMagick, Calibre, Pandoc and others. Each runs in a sandbox without network. Files can have up to 10 GB unless an administrator changes the limit.
 - Scans uploads with ClamAV and YARA-X. Administrators set how, and which types are accepted.
 - Has a web app, a REST API, signed webhooks and Discord messages.
 - Has an admin panel with roles, approvals by a second person, usage figures and an audit trail that shows if somebody altered it.
@@ -42,10 +42,11 @@ Any measurements here, (speed limit) are just estimates and have not been fully 
 | PPTX, PPT, ODP | PDF, PPTX, ODP |
 | Markdown, HTML | DOCX, ODT, HTML, Markdown, TXT |
 | PDF | TXT, or PNG and JPEG with one picture per page |
-| MP4, MOV, MKV, WebM, AVI | MP4, MKV, WebM, or only the sound as below |
-| MP3, WAV, FLAC, OGG, Opus, M4A | MP3, WAV, FLAC, OGG, Opus, M4A |
+| MP4, MOV, MKV, WebM, AVI, TS, FLV, WMV, MPG, 3GP, OGV | MP4, MKV, WebM, MOV, AVI, TS, animated GIF, or only the sound as below |
+| MP3, WAV, FLAC, OGG, Opus, M4A, AAC, AIFF, AC3, WMA, AMR, CAF, M4B, MKA | MP3, WAV, FLAC, OGG, Opus, M4A, AAC, AIFF, AC3, WMA |
+| SRT, VTT, ASS subtitles | SRT, VTT, ASS |
 | EPUB, MOBI, AZW3, FB2 | EPUB, MOBI, AZW3, PDF, TXT |
-| JSON, YAML, TOML, CSV, XML | JSON, YAML, TOML, CSV, XML |
+| JSON, JSON Lines, YAML, TOML, CSV, TSV, XML | JSON, JSON Lines, YAML, TOML, CSV, TSV, XML |
 
 CI runs every one of them. The list is short on purpose, because each format is one more way in for a harmful file. If you need rare ones, [ConvertX](https://github.com/C4illin/ConvertX/) lists over a thousand.
 

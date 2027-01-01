@@ -68,7 +68,15 @@ func matches(file *os.File, size int64, start []byte, format string) error {
 		ok = xmlRoot(file) == "FictionBook"
 	case "html", "md", "json", "yaml", "toml", "csv", "xml":
 		ok = isText(start)
-	case "mkv", "webm":
+	case "srt":
+		ok = isText(start) && holds(start, "-->")
+	case "tsv", "jsonl":
+		ok = isText(start)
+	case "vtt":
+		ok = isText(start) && holds(start, "WEBVTT")
+	case "ass":
+		ok = isText(start) && holds(start, "[Script Info]")
+	case "mkv", "webm", "mka":
 		ok = bytes.HasPrefix(start, []byte("\x1a\x45\xdf\xa3"))
 	default:
 		ok = hasMagic(start, format)
@@ -111,11 +119,30 @@ func hasMagic(start []byte, format string) bool {
 	case "flac":
 		// Some taggers put an ID3 block first.
 		return at(0, "fLaC") || at(0, "ID3")
-	case "ogg", "opus":
+	case "ogg", "opus", "ogv":
 		return at(0, "OggS")
+	case "ts":
+		// Every packet of 188 bytes starts with the same one.
+		return at(0, "G") && at(188, "G") && at(376, "G")
+	case "flv":
+		return at(0, "FLV\x01")
+	case "wmv", "wma":
+		return at(0, "\x30\x26\xb2\x75\x8e\x66\xcf\x11")
+	case "mpg":
+		return at(0, "\x00\x00\x01\xba")
+	case "aac":
+		return at(0, "ID3") || at(0, "\xff\xf1") || at(0, "\xff\xf9")
+	case "aiff":
+		return at(0, "FORM") && (at(8, "AIFF") || at(8, "AIFC"))
+	case "ac3":
+		return at(0, "\x0b\x77")
+	case "amr":
+		return at(0, "#!AMR")
+	case "caf":
+		return at(0, "caff")
 	case "mp3":
 		return at(0, "ID3") || (len(start) > 1 && start[0] == 0xff && start[1]&0xe0 == 0xe0)
-	case "mp4", "mov", "m4a":
+	case "mp4", "mov", "m4a", "m4b", "3gp":
 		// QuickTime files from before the "ftyp" box start with one of the others.
 		isImage := hasBrand(start, "avif", "avis", "heic", "heix", "mif1")
 		return !isImage && (at(4, "ftyp") || at(4, "moov") || at(4, "mdat") || at(4, "wide") || at(4, "free") || at(4, "skip"))
@@ -150,6 +177,14 @@ func isText(start []byte) bool {
 		}
 	}
 	return !bytes.Contains(start, []byte{0})
+}
+
+// holds looks for ASCII text, which UTF-16 spreads out with zero bytes.
+func holds(start []byte, wanted string) bool {
+	if bytes.HasPrefix(start, []byte("\xff\xfe")) || bytes.HasPrefix(start, []byte("\xfe\xff")) {
+		start = bytes.ReplaceAll(start, []byte{0}, nil)
+	}
+	return bytes.Contains(start, []byte(wanted))
 }
 
 // xmlRoot returns the name of the first element, or "" if the file is not XML.

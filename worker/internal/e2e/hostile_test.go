@@ -115,6 +115,13 @@ func references(t *testing.T, secret string) []reference {
 		{"media", "mp3", "wav", func(a string) []byte {
 			return []byte("ID3\n#EXTM3U\n#EXTINF:1,\n" + a + "\n")
 		}, []string{"invalid invalid_input"}},
+		// Playlists under the names of formats whose check is loose or absent.
+		{"media", "aac", "wav", func(a string) []byte {
+			return []byte("ID3\n#EXTM3U\n#EXTINF:1,\n" + a + "\n")
+		}, []string{"invalid invalid_input"}},
+		{"media", "srt", "vtt", func(a string) []byte {
+			return []byte("ffconcat version 1.0\nfile '" + a + "'\n")
+		}, []string{"invalid invalid_input", "completed"}},
 		{"ebook", "epub", "txt", func(a string) []byte {
 			return files(t, map[string]string{
 				"mimetype":               "application/epub+zip",

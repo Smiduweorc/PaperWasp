@@ -32,6 +32,29 @@ func readJSON(content []byte) (any, error) {
 	return value, nil
 }
 
+// readJSONLines makes a list of the values, which need not stand on lines of their own.
+func readJSONLines(content []byte) (any, error) {
+	decoder := json.NewDecoder(bytes.NewReader(content))
+	decoder.UseNumber()
+	left := &budget{}
+	list := []any{}
+	for decoder.More() {
+		value, err := jsonValue(decoder, left, 1)
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, value)
+	}
+	// More is also false before a stray closing bracket.
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return nil, errMoreData
+	}
+	if len(list) == 0 {
+		return nil, errors.New("the file is empty")
+	}
+	return list, nil
+}
+
 func jsonValue(decoder *json.Decoder, left *budget, depth int) (any, error) {
 	if err := left.spend(depth); err != nil {
 		return nil, err
@@ -292,11 +315,19 @@ func tomlTime(value time.Time) string {
 	}
 }
 
-// readCSV makes one object per row, with the names from the first row. All values are text.
 func readCSV(content []byte) (any, error) {
 	firstLine, _, _ := bytes.Cut(content, []byte("\n"))
+	return readTable(content, delimiter(firstLine))
+}
+
+func readTSV(content []byte) (any, error) {
+	return readTable(content, '\t')
+}
+
+// readTable makes one object per row, with the names from the first row. All values are text.
+func readTable(content []byte, comma rune) (any, error) {
 	reader := csv.NewReader(bytes.NewReader(content))
-	reader.Comma = delimiter(firstLine)
+	reader.Comma = comma
 	reader.ReuseRecord = true
 
 	record, err := reader.Read()
