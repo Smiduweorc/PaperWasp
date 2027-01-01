@@ -1,16 +1,12 @@
 import { type } from "arktype";
 import { REST_PREFIX } from "../rest/prefix";
-import { type ApiRoute, describedRoutes } from "./registry";
+import { describedRoutes } from "./index";
+import type { ApiRoute } from "./registry";
 import { ErrorBody } from "./schemas";
 
 /**
- * What keeps the document true at test time: every response a test receives from a
- * described route is held against that route's description. Test-only - src/test/http.ts
- * installs it around app.handle, and src/test/setup.ts fails any test that leaves a
- * violation behind.
- *
- * It reads the serialised Response rather than the handler's return value, so it checks
- * what a client gets, and it sees error bodies too, which Elysia's hooks do not hand over.
+ * Tests only. src/test/http.ts compares every response with the description of its route, and
+ * src/test/setup.ts fails a test that leaves a violation here.
  */
 export const violations: string[] = [];
 

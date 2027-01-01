@@ -8,6 +8,7 @@ import {
 	EndpointChanges,
 	EndpointInput,
 } from "../models/webhook";
+import { webhookDocs } from "../openapi/paths/webhooks";
 import * as webhooks from "../services/webhook.service";
 import { restContext } from "./context";
 import { REST_PREFIX } from "./prefix";
@@ -23,12 +24,14 @@ export function webhookRoutes(deps: AppDeps) {
 
 			// GET /api/v1/webhook-endpoints?departmentId= -> listEndpoints
 			.get("", ({ ctx, query }) => webhooks.listEndpoints(ctx, query), {
+				detail: webhookDocs.listWebhookEndpoints,
 				signedIn,
 				query: DepartmentInput,
 			})
 
 			// POST /api/v1/webhook-endpoints -> createEndpoint. The secret is shown once.
 			.post("", ({ ctx, body }) => webhooks.createEndpoint(ctx, body), {
+				detail: webhookDocs.createWebhookEndpoint,
 				signedIn,
 				body: CreateEndpointInput,
 			})
@@ -37,7 +40,12 @@ export function webhookRoutes(deps: AppDeps) {
 			.patch(
 				"/:id",
 				({ ctx, params, body }) => webhooks.updateEndpoint(ctx, { ...body, ...params }),
-				{ signedIn, params: EndpointInput, body: EndpointChanges },
+				{
+					detail: webhookDocs.updateWebhookEndpoint,
+					signedIn,
+					params: EndpointInput,
+					body: EndpointChanges,
+				},
 			)
 
 			// DELETE /api/v1/webhook-endpoints/:id -> deleteEndpoint
@@ -48,11 +56,12 @@ export function webhookRoutes(deps: AppDeps) {
 
 					return OK;
 				},
-				{ signedIn, params: EndpointInput },
+				{ detail: webhookDocs.deleteWebhookEndpoint, signedIn, params: EndpointInput },
 			)
 
 			// POST /api/v1/webhook-endpoints/:id/rotate-secret -> rotateSecret
 			.post("/:id/rotate-secret", ({ ctx, params }) => webhooks.rotateSecret(ctx, params), {
+				detail: webhookDocs.rotateWebhookSecret,
 				signedIn,
 				params: EndpointInput,
 			})
@@ -65,7 +74,7 @@ export function webhookRoutes(deps: AppDeps) {
 
 					return OK;
 				},
-				{ signedIn, params: EndpointInput },
+				{ detail: webhookDocs.enableWebhookEndpoint, signedIn, params: EndpointInput },
 			)
 
 			// POST /api/v1/webhook-endpoints/:id/disable -> disableEndpoint
@@ -76,11 +85,12 @@ export function webhookRoutes(deps: AppDeps) {
 
 					return OK;
 				},
-				{ signedIn, params: EndpointInput },
+				{ detail: webhookDocs.disableWebhookEndpoint, signedIn, params: EndpointInput },
 			)
 
 			// POST /api/v1/webhook-endpoints/:id/test -> sendTest -> queue "notify"
 			.post("/:id/test", ({ ctx, params }) => webhooks.sendTest(ctx, params), {
+				detail: webhookDocs.testWebhookEndpoint,
 				signedIn,
 				params: EndpointInput,
 			})
@@ -89,14 +99,19 @@ export function webhookRoutes(deps: AppDeps) {
 			.get(
 				"/:id/deliveries",
 				({ ctx, params, query }) => webhooks.listDeliveries(ctx, { ...query, ...params }),
-				{ signedIn, params: EndpointInput, query: DeliveryFilter },
+				{
+					detail: webhookDocs.listWebhookDeliveries,
+					signedIn,
+					params: EndpointInput,
+					query: DeliveryFilter,
+				},
 			)
 
 			// POST /api/v1/webhook-endpoints/:id/deliveries/:deliveryId/redeliver -> redeliver
 			.post(
 				"/:id/deliveries/:deliveryId/redeliver",
 				({ ctx, params }) => webhooks.redeliver(ctx, params),
-				{ signedIn, params: DeliveryInput },
+				{ detail: webhookDocs.redeliverWebhook, signedIn, params: DeliveryInput },
 			)
 	);
 }

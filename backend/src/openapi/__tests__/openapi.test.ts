@@ -1,18 +1,15 @@
 import { readFileSync } from "node:fs";
 import type { AnyProcedure } from "@trpc/server";
-import { type Type, type } from "arktype";
+import { type } from "arktype";
 import { beforeEach, describe, expect, it } from "vitest";
 import { World } from "../../test/world";
 import { appRouter } from "../../trpc/routers";
-import { RPC_ONLY, toSchemaObject } from "../document";
+import { toSchemaObject } from "../document";
 import { OPENAPI_PATH, renderOpenApi } from "../generate";
-import { buildOpenApiDocument, describedRoutes } from "../index";
+import { buildOpenApiDocument, describedRoutes, rpcOnly } from "../index";
 import { checkResponse, violations } from "../responseCheck";
 
-/**
- * Registered routes that are deliberately not in the document. Each must still exist, so
- * this list cannot quietly go stale and start excusing a route that has been renamed.
- */
+/** Registered routes that are not in the document. Each of them must exist. */
 const NOT_DESCRIBED = [
 	"OPTIONS /", // CORS preflight, from @elysiajs/cors
 	"OPTIONS /*",
@@ -46,7 +43,7 @@ describe("openapi description", () => {
 			.sort();
 
 		expect(served).toEqual(described);
-		// An empty walk would make the comparison above pass vacuously.
+		// Two empty lists would be equal as well.
 		expect(served.length).toBeGreaterThanOrEqual(2);
 	});
 
@@ -56,23 +53,7 @@ describe("openapi description", () => {
 		expect(new Set(ids).size).toBe(ids.length);
 	});
 
-	it("documents the very arktype objects the routes validate with", () => {
-		const { app } = world;
-
-		for (const route of describedRoutes()) {
-			const served = app.routes.find(
-				(candidate) =>
-					key(candidate.method, candidate.path) === key(route.method, route.path),
-			);
-			const hooks = served?.hooks as { body?: Type; query?: Type; params?: Type } | undefined;
-
-			expect(hooks?.body, `${route.operationId} body`).toBe(route.request?.body);
-			expect(hooks?.query, `${route.operationId} query`).toBe(route.request?.query);
-			expect(hooks?.params, `${route.operationId} params`).toBe(route.request?.params);
-		}
-	});
-
-	it("validates each twin with its procedure's own input", () => {
+	it("validates each route with the input of its procedure", () => {
 		for (const route of describedRoutes()) {
 			if (!route.procedure) continue;
 
@@ -81,26 +62,20 @@ describe("openapi description", () => {
 
 			const [input] = procedure?._def.inputs ?? [];
 
-			expect(input, route.procedure).toBe(
-				route.request?.body ?? route.request?.params ?? route.request?.query,
-			);
+			expect(input, route.procedure).toBe(route.body ?? route.params ?? route.query);
 		}
 	});
 
-	it("names exactly the procedures that have no twin as RPC-only", () => {
-		const twins = describedRoutes().flatMap((route) => route.procedure ?? []);
-		const rpcOnly = Object.keys(procedures).filter((name) => !twins.includes(name));
-
-		expect([...RPC_ONLY].sort()).toEqual(rpcOnly.sort());
+	it("names the procedures that have no REST route", () => {
+		expect(rpcOnly()).toContain("session.start");
+		expect(rpcOnly()).not.toContain("files.createUpload");
 	});
 
 	it("puts every refinement's description in the document", () => {
 		const document = JSON.stringify(buildOpenApiDocument());
 		const refinements: string[] = [];
 
-		// arktype's own serialisation: a `.narrow()` is a `predicate` node, described by its
-		// `meta`. There are none in the request schemas today; the walk is what makes the
-		// first one that arrives prove itself.
+		// In arktype's JSON, a `.narrow()` is a `predicate` node, and `meta` is its description.
 		const walk = (node: unknown): void => {
 			if (!node || typeof node !== "object") return;
 
@@ -115,7 +90,7 @@ describe("openapi description", () => {
 		};
 
 		for (const route of describedRoutes()) {
-			for (const schema of Object.values(route.request ?? {})) walk(schema.json);
+			for (const schema of [route.params, route.query, route.body]) walk(schema?.json);
 		}
 
 		for (const description of refinements) expect(document).toContain(description);
@@ -131,10 +106,9 @@ describe("openapi description", () => {
 		expect(() => toSchemaObject(silent)).toThrow(/describe/);
 	});
 
-	it("answers anonymous callers exactly as each route's access level says", async () => {
+	it("answers anonymous callers exactly as each route says", async () => {
 		// Every route, called with no credentials and an input that would not validate.
-		// signedIn and refreshCookie routes must stop at 401 before reading the input, as
-		// protectedProcedure does; every other route must get past auth to its own answer.
+		// Routes with signedIn must stop at 401 before they read it, as protectedProcedure does.
 		for (const route of describedRoutes()) {
 			const path = route.path.replace(/:\w+/g, "not-a-uuid");
 			const response = await world.app.handle(
@@ -146,17 +120,14 @@ describe("openapi description", () => {
 					}),
 				}),
 			);
-			const expectSignedOut = route.access === "signedIn" || route.access === "refreshCookie";
-
 			expect(response.status === 401, `${route.operationId} -> ${response.status}`).toBe(
-				expectSignedOut,
+				route.signedIn,
 			);
 		}
 	});
 
 	it("serves at /docs.json exactly the document it commits", async () => {
-		// @elysiajs/openapi merges its own inference into what it is given; with every path
-		// excluded, nothing of its own may remain.
+		// The plugin adds its own findings to what it is given, unless every path is excluded.
 		const response = await world.app.handle(new Request("http://localhost/docs.json"));
 
 		expect(response.status).toBe(200);

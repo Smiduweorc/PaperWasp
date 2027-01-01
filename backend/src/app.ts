@@ -14,11 +14,8 @@ import type { Mailer } from "./lib/mailer";
 import { observeRequest } from "./lib/metrics";
 import type { Storage } from "./lib/storage";
 import { buildOpenApiDocument } from "./openapi";
-import { accountRoutes } from "./rest/account";
+import { healthRoutes, restRoutes } from "./rest";
 import { httpErrors } from "./rest/errors";
-import { fileRoutes } from "./rest/files";
-import { jobRoutes } from "./rest/jobs";
-import { webhookRoutes } from "./rest/webhooks";
 import { createContextFactory } from "./trpc/context";
 import { surfaces } from "./trpc/routers";
 
@@ -38,28 +35,13 @@ export interface AppDeps {
 	webRoot?: string | undefined;
 }
 
-const restRoutes = (deps: AppDeps) =>
-	new Elysia()
-		.use(accountRoutes(deps))
-		.use(fileRoutes(deps))
-		.use(jobRoutes(deps))
-		.use(webhookRoutes(deps));
-
 /**
- * Everything under /trpc is handed to tRPC's fetch adapter.
+ * Mounted, because Elysia reads the body of a POST before a normal handler runs, and tRPC would
+ * then find an empty stream.
  *
- * `.mount` hands over the untouched Request, which is what a tRPC mutation needs
- * - Elysia parses the body of a POST before a normal handler runs, and tRPC would
- * then find the stream already consumed.
- *
- * It also strips the prefix, so the adapter sees `/account.me`, not
- * `/trpc/account.me`. Hence `endpoint: ""` - tRPC slices the endpoint off the
- * path to find the procedure name, and there is nothing left to slice. Setting it
- * to "/trpc" here silently 404s every call.
- *
- * And it rebuilds the Request, so the object Elysia's hooks saw is not the one
- * arriving here: no per-request state can be handed across. The request id is
- * therefore re-derived from the header, which is the one thing that does survive.
+ * The mount removes the prefix, so `endpoint` has to be ""; with "/trpc" every call is a 404. It
+ * also builds a new Request, so nothing set by Elysia's hooks arrives here, and the request id is
+ * read from the header again.
  */
 function trpcHandler(deps: AppDeps & { surface: Surface }) {
 	const { log: root, surface } = deps;
@@ -77,8 +59,8 @@ function trpcHandler(deps: AppDeps & { surface: Surface }) {
 
 				return createContextFactory({ ...deps, requestId, log })(options);
 			},
-			// The per-procedure middleware logs everything that reaches a resolver.
-			// This catches what does not: an unknown procedure, a malformed body.
+			// The procedures log themselves. This is for what never reaches one: an unknown
+			// procedure or a malformed body.
 			onError({ error, path }) {
 				if (error.code === "INTERNAL_SERVER_ERROR") {
 					log.error({ procedure: path ?? "<none>", err: error }, "trpc failed");
@@ -107,27 +89,22 @@ export function createApp({
 		new Elysia({ serve: { maxRequestBodySize: 1024 * 1024 } })
 			.use(cors({ origin: env.CORS_ORIGIN, credentials: true }))
 
-			// A Scalar page at /docs over the document at /docs.json, outside production. The
-			// document is src/openapi/'s - the same one `bun run openapi` commits as
-			// openapi.json - not the plugin's own: it can only infer Elysia routes, the
-			// arktype-backed REST twins describe themselves through the registry, and tRPC is
-			// RPC-only. So every route is excluded from inference and the plugin is handed the
-			// whole document; the test suite holds /docs.json equal to openapi.json.
+			// API description at /docs and /docs.json, outside production. src/openapi builds the
+			// document from the routes, because the plugin knows neither our CSRF rule nor named
+			// schemas. A test compares it with openapi.json.
 			.use(
 				openapi({
 					enabled: env.NODE_ENV !== "production",
 					path: "/docs",
 					specPath: "/docs.json",
-					// The plugin types `documentation` as OpenAPI 3.0; this document is 3.1 (see
-					// openapi/document.ts), which it passes through untouched.
+					// The plugin's type is OpenAPI 3.0. It passes this 3.1 document on unchanged.
 					documentation: buildOpenApiDocument() as ElysiaOpenAPIConfig["documentation"],
 					exclude: { paths: [/.*/] },
 				}),
 			)
 
-			// Elysia's own surface: a request id per call, echoed back so a client can quote
-			// it, and one access line. /trpc is skipped here - it logs itself, per procedure,
-			// which is strictly more useful. See the note on `.mount` below.
+			// A request id and an access line for each call. /trpc is left out, because it logs
+			// each procedure.
 			.use(requestContext)
 			.use(httpErrors(root))
 			.onAfterResponse(({ request, set, requestId, startedAt, path, route }) => {
@@ -156,13 +133,11 @@ export function createApp({
 			// REST, for systems. The admin panel has no use for it, so it is not there.
 			.use(surface === "admin" ? new Elysia() : restRoutes(deps))
 
-			// A plain Elysia route. Elysia and tRPC share the same server - use plain routes
-			// for what a load balancer hits directly.
-			.get("/health", () => ({ status: "ok", uptime: process.uptime() }))
+			.use(healthRoutes())
 
 			.use(webApp(surface, webRoot))
 
-			// Mounted, so that tRPC gets the untouched Request.
+			// See trpcHandler.
 			.mount("/trpc", trpcHandler(deps))
 	);
 }

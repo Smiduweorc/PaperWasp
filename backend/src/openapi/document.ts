@@ -1,37 +1,18 @@
 import type { Type } from "arktype";
 import { REST_PREFIX } from "../rest/prefix";
-import {
-	type Access,
-	type ApiResponse,
-	type ApiRoute,
-	describedRoutes,
-	type HttpMethod,
-	namedComponents,
-} from "./registry";
+import { type ApiResponse, type ApiRoute, type HttpMethod, namedComponents } from "./registry";
 
 type JsonSchema = Record<string, unknown>;
 type SecurityRequirement = Record<string, string[]>;
 
-/**
- * OpenAPI 3.1, not 3.0.3, because arktype's toJsonSchema() writes JSON Schema 2020-12 -
- * `const` for a literal, `anyOf` for the three spellings of a UUID - and 3.1 is the
- * version whose schema object is that dialect. Down-converting to 3.0's subset would
- * mean rewriting arktype's output by hand, and the document would then describe the
- * rewrite rather than the validator.
- */
+/** 3.1, because arktype's toJsonSchema() writes JSON Schema 2020-12, which 3.0 does not support. */
 const OPENAPI_VERSION = "3.1.2";
 
 /**
- * One arktype schema as an OpenAPI schema object.
+ * One arktype schema as an OpenAPI schema object, from its input side.
  *
- * The input side (`.in`) is what a client sends, which differs from the output only for a
- * morph (none of the request schemas has one today).
- *
- * A `.narrow()` refinement has no JSON Schema form, so the only trace it can leave in the
- * document is its description. One without a `.describe()` would vanish silently - the
- * document would promise a looser rule than the server applies - so it fails the build
- * instead. Nothing else gets a fallback: a Date or a function in a schema is a bug in the
- * schema, and arktype's own error says where.
+ * A `.narrow()` has no JSON Schema form and appears only through its description, so one without
+ * `.describe()` fails the build.
  */
 export function toSchemaObject(schema: Type): JsonSchema {
 	const { $schema: _dialect, ...rest } = schema.in.toJsonSchema({
@@ -52,10 +33,8 @@ export function toSchemaObject(schema: Type): JsonSchema {
 }
 
 /**
- * Swaps every subtree that is exactly a named component for a $ref to it. arktype renders
- * a schema whole, so `JobView.array()` comes out with the Job object inlined in `items`;
- * this is what turns it back into a reference. `skip` keeps a component from referring to
- * itself.
+ * Replaces every subtree that equals a named component with a $ref to it, because arktype writes
+ * nested schemas inline. `skip` keeps a component from referring to itself.
  */
 function withRefs(node: unknown, rendered: ReadonlyMap<string, string>, skip?: string): unknown {
 	const text = JSON.stringify(node);
@@ -79,31 +58,13 @@ const ACCESS_COOKIE_ALTERNATIVE = { accessCookie: [] };
 const CSRF_PAIR = { csrfCookie: [], csrfHeader: [] };
 
 /**
- * The security requirements of one route. The alternatives are OR-ed, the schemes inside
- * one alternative AND-ed. `{}` is the anonymous alternative.
- *
- * The cookie alternative of a non-GET route always carries the CSRF pair: that is the
- * csrfGuard in trpc/trpc.ts and its twin in rest/context.ts. A bearer header never needs it.
+ * The credentials of a route that needs some. One of the alternatives is enough, with every scheme
+ * in it. With the cookie, a request other than GET also needs the CSRF pair.
  */
-function securityFor(access: Access, method: HttpMethod): SecurityRequirement[] | undefined {
-	const cookie =
-		method === "get"
-			? ACCESS_COOKIE_ALTERNATIVE
-			: { ...ACCESS_COOKIE_ALTERNATIVE, ...CSRF_PAIR };
-
-	switch (access) {
-		case "open":
-			return undefined;
-		case "anyone":
-			return [{}, { bearerAuth: [] }, cookie];
-		case "signedIn":
-			return [{ bearerAuth: [] }, cookie];
-		case "refreshCookie":
-			// The browser usually sends a live access cookie alongside, and then the CSRF
-			// pair is required too; without one, the refresh cookie alone is enough.
-			return [{ refreshCookie: [] }, { refreshCookie: [], ...cookie }];
-	}
-}
+const securityFor = (method: HttpMethod): SecurityRequirement[] => [
+	{ bearerAuth: [] },
+	{ ...ACCESS_COOKIE_ALTERNATIVE, ...(method !== "get" && CSRF_PAIR) },
+];
 
 const SECURITY_SCHEMES = {
 	accessCookie: {
@@ -111,28 +72,28 @@ const SECURITY_SCHEMES = {
 		in: "cookie",
 		name: "access_token",
 		description:
-			"The access token (a lacewing at+jwt, HS256), set httpOnly, Secure and SameSite by the auth routes. A browser sends it without being asked. When both arrive, the cookie wins over a bearer header.",
+			"The access token (a lacewing at+jwt, HS256), set httpOnly, Secure and SameSite by the auth routes. Browsers send it by themselves. When a bearer header arrives too, the cookie is used.",
 	},
 	bearerAuth: {
 		type: "http",
 		scheme: "bearer",
 		bearerFormat: "JWT",
 		description:
-			"The same access token in `Authorization: Bearer <token>` (strict RFC 6750), for callers that are not a browser.",
+			"The same access token in `Authorization: Bearer <token>` (RFC 6750), for callers other than browsers.",
 	},
 	refreshCookie: {
 		type: "apiKey",
 		in: "cookie",
 		name: "refresh_token",
 		description:
-			"An opaque, single-use refresh token, httpOnly. Only refresh and logout read it.",
+			"A refresh token that works once, httpOnly. Only refreshing and signing out read it.",
 	},
 	csrfCookie: {
 		type: "apiKey",
 		in: "cookie",
 		name: "csrf_token",
 		description:
-			"The readable half of the double-submit pair, minted with every session. A second csrf_token cookie in the same request is refused outright.",
+			"The CSRF token of the session, which scripts can read. A request with two csrf_token cookies is refused.",
 	},
 	csrfHeader: {
 		type: "apiKey",
@@ -149,7 +110,7 @@ function operationFor(route: ApiRoute, rendered: ReadonlyMap<string, string>) {
 	const schemaOf = (schema: Type) => withRefs(toSchemaObject(schema), rendered);
 
 	const parameters = (["params", "query"] as const).flatMap((part) => {
-		const schema = route.request?.[part];
+		const schema = route[part];
 
 		if (!schema) return [];
 
@@ -207,128 +168,29 @@ function operationFor(route: ApiRoute, rendered: ReadonlyMap<string, string>) {
 		}),
 	);
 
-	const security = securityFor(route.access, route.method);
-
 	return {
 		operationId: route.operationId,
 		summary: route.summary,
 		...(route.description && { description: route.description }),
 		tags: [...route.tags],
 		...(route.procedure && { "x-trpc-procedure": route.procedure }),
-		...(security && { security }),
+		...(route.signedIn && { security: securityFor(route.method) }),
 		...(parameters.length > 0 && { parameters }),
-		...(route.request?.body && {
+		...(route.body && {
 			requestBody: {
 				required: true,
-				content: { "application/json": { schema: schemaOf(route.request.body) } },
+				content: { "application/json": { schema: schemaOf(route.body) } },
 			},
 		}),
 		responses,
 	};
 }
 
-/**
- * The tRPC procedures with no REST twin, named in the document's description. Written out
- * rather than read off appRouter, because the router reaches config/env through the
- * services and the generator must run without a .env; openapi.test.ts holds this list
- * equal to appRouter's procedures minus the twins.
- */
-export const RPC_ONLY: string[] = [
-	"apiKeys.block",
-	"apiKeys.create",
-	"apiKeys.list",
-	"apiKeys.ofPerson",
-	"apiKeys.regenerate",
-	"apiKeys.revoke",
-	"apiKeys.update",
-	"account.changeName",
-	"account.me",
-	"account.endOtherSessions",
-	"account.endSession",
-	"account.finishAuthenticator",
-	"account.finishConfirm",
-	"account.finishEmailChange",
-	"account.newRecoveryCodes",
-	"account.removeAuthenticator",
-	"account.sessions",
-	"account.startAuthenticator",
-	"account.startConfirm",
-	"account.startEmailChange",
-	"approvals.approve",
-	"approvals.byId",
-	"approvals.list",
-	"approvals.refuse",
-	"approvals.withdraw",
-	"audit.export",
-	"audit.list",
-	"audit.state",
-	"audit.verify",
-	"departments.create",
-	"departments.findPeople",
-	"departments.list",
-	"departments.members",
-	"departments.overrides",
-	"departments.setMember",
-	"departments.setOverride",
-	"health.db",
-	"files.completeUpload",
-	"files.list",
-	"files.download",
-	"files.openOthers",
-	"jobs.cancel",
-	"jobs.create",
-	"jobs.list",
-	"jobs.tasks",
-	"operation.attention",
-	"operation.overview",
-	"operation.tasks",
-	"operation.taskHistory",
-	"operation.retry",
-	"operation.pause",
-	"operation.resume",
-	"serviceAccounts.list",
-	"serviceAccounts.create",
-	"serviceAccounts.disable",
-	"serviceAccounts.createKey",
-	"health.ping",
-	"people.byId",
-	"people.disable",
-	"people.names",
-	"people.edit",
-	"people.enable",
-	"people.endSessions",
-	"people.invite",
-	"people.list",
-	"people.resetAuthenticator",
-	"people.setRoles",
-	"roles.changeMembers",
-	"roles.create",
-	"roles.delete",
-	"roles.list",
-	"roles.members",
-	"roles.reorder",
-	"roles.update",
-	"session.end",
-	"session.finish",
-	"session.refresh",
-	"session.start",
-	"usage.callers",
-	"usage.departments",
-	"usage.storage",
-	"usage.summary",
-	"settings.change",
-	"settings.get",
-	"settings.preview",
-	"settings.restore",
-	"settings.versions",
-];
-
 /** `/api/v1/jobs/:id` to `/api/v1/jobs/{id}`. */
 const openApiPath = (path: string) => path.replace(/:(\w+)/g, "{$1}");
 
-export function buildOpenApiDocument() {
-	const routes = describedRoutes();
-
+/** `rpcOnly` names the tRPC procedures without a REST route, for the description. */
+export function documentOf(routes: readonly ApiRoute[], rpcOnly: readonly string[]) {
 	// Every named component as JSON text, the form withRefs compares against.
 	const rendered = new Map(
 		[...namedComponents()].map(([id, schema]) => [id, JSON.stringify(toSchemaObject(schema))]),
@@ -352,9 +214,9 @@ export function buildOpenApiDocument() {
 			title: "PaperWasp API",
 			version: "1",
 			description: [
-				"The REST surface of the backend. The full API is tRPC, mounted at /trpc; the routes here are REST twins of a few of its procedures (each operation names its procedure in x-trpc-procedure), calling the same services with the same validation and the same lacewing auth.",
-				`RPC-only, with no REST twin: ${RPC_ONLY.join(", ")}. Reach them through tRPC.`,
-				"Every error body is the Error schema: a stable code from the server's error vocabulary, a message, and the requestId the server logged it under.",
+				"The REST routes of PaperWasp, for programs. Each calls the same code as a tRPC procedure, which the operation names in x-trpc-procedure.",
+				`Only available through tRPC, at /trpc: ${rpcOnly.join(", ")}.`,
+				"Every error has the Error schema: a fixed code, a message, and the requestId, which is also in the server's log.",
 			].join("\n\n"),
 		},
 		tags: [...new Set(routes.flatMap((route) => route.tags))].map((name) => ({ name })),

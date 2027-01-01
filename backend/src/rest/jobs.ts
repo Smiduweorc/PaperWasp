@@ -4,6 +4,7 @@ import { GROUPS, OPTIONS } from "../conversions/catalogue";
 import { resolveRequestAuth } from "../http/auth";
 import { POLL_MS } from "../http/progress";
 import { CreateJobInput, JobParams, ListJobsQuery, ListTasksQuery } from "../models/files";
+import { jobDocs } from "../openapi/paths/jobs";
 import type { ServiceCtx } from "../services/context";
 import * as jobs from "../services/job.service";
 import { EVENTS_AT_ONCE } from "../services/job.service";
@@ -72,7 +73,9 @@ export function jobRoutes(deps: AppDeps) {
 			.use(restContext(deps))
 
 			// GET /api/v1/formats
-			.get("/formats", () => ({ conversions: GROUPS, options: OPTIONS }))
+			.get("/formats", () => ({ conversions: GROUPS, options: OPTIONS }), {
+				detail: jobDocs.listFormats,
+			})
 
 			// POST /api/v1/jobs
 			.post(
@@ -86,18 +89,20 @@ export function jobRoutes(deps: AppDeps) {
 						...(idempotencyKey && { idempotencyKey }),
 					});
 				},
-				{ body: CreateJobInput, signedIn: true },
+				{ body: CreateJobInput, detail: jobDocs.createJob, signedIn: true },
 			)
 
 			// GET /api/v1/jobs?departmentId=...&cursor=...
 			.get("/jobs", ({ ctx, query }) => jobs.listJobs(ctx, listInput(query)), {
 				query: ListJobsQuery,
+				detail: jobDocs.listJobs,
 				signedIn: true,
 			})
 
 			// GET /api/v1/jobs/{id}
 			.get("/jobs/:id", ({ ctx, params }) => jobs.getJob(ctx, params), {
 				params: JobParams,
+				detail: jobDocs.getJob,
 				signedIn: true,
 			})
 
@@ -105,12 +110,18 @@ export function jobRoutes(deps: AppDeps) {
 			.get(
 				"/jobs/:id/tasks",
 				({ ctx, params, query }) => jobs.listTasks(ctx, { ...params, ...listInput(query) }),
-				{ params: JobParams, query: ListTasksQuery, signedIn: true },
+				{
+					params: JobParams,
+					query: ListTasksQuery,
+					detail: jobDocs.listTasks,
+					signedIn: true,
+				},
 			)
 
 			// POST /api/v1/jobs/{id}/cancel
 			.post("/jobs/:id/cancel", ({ ctx, params }) => jobs.cancelJob(ctx, params), {
 				params: JobParams,
+				detail: jobDocs.cancelJob,
 				signedIn: true,
 			})
 
@@ -130,7 +141,7 @@ export function jobRoutes(deps: AppDeps) {
 						},
 					});
 				},
-				{ params: JobParams, signedIn: true },
+				{ params: JobParams, detail: jobDocs.streamJob, signedIn: true },
 			)
 	);
 }

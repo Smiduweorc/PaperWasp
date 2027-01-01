@@ -8,7 +8,7 @@ export function renderOpenApi(): string {
 	return `${JSON.stringify(buildOpenApiDocument(), null, "\t")}\n`;
 }
 
-// `bun run openapi`. Runs with no environment at all: nothing it imports reads config/env.
+// `bun run openapi`. Needs backend/.env, because it reads the routes.
 if (import.meta.main) {
 	writeFileSync(OPENAPI_PATH, renderOpenApi());
 }

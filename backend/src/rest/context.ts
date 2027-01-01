@@ -9,16 +9,12 @@ import { AppError } from "../lib/errors";
 import type { ServiceCtx } from "../services/context";
 
 /**
- * lacewing auth as an Elysia plugin. Every route of an instance that uses it gets `auth`
- * and a ServiceCtx, `ctx`, built as trpc/context.ts builds the tRPC one, plus the CSRF
- * rule; a route opts into needing a session with `signedIn: true`.
+ * Gives every route `auth` and a ServiceCtx, `ctx`, and checks CSRF. `signedIn: true` makes a route
+ * require a session.
  *
- * All of it runs before validation (derive, transform), which is the order tRPC applies
- * its middleware in: a forged or anonymous request learns nothing about the body schema.
- * Elysia's `resolve` would run after.
- *
- * Unnamed, because it holds this app's database and logger: Elysia dedupes named plugins,
- * so a second app would be handed the first one's.
+ * Runs before validation, as in tRPC, so a refused request learns nothing about the body's schema.
+ * Unnamed, because Elysia runs a named plugin once, and a second app would get the first one's
+ * database and logger.
  */
 export function restContext({
 	db,
@@ -46,16 +42,14 @@ export function restContext({
 					address,
 					requestId,
 					userAgent: request.headers.get("user-agent"),
-					// The user id, never the email - same reasoning as trpc/context.ts.
+					// The id and not the email, because logs are copied and kept.
 					log: log.child({ userId: actor?.id, apiKeyId: service?.keyId }),
 				};
 
 				return { auth, ctx };
 			})
 
-			// The csrfGuard of trpc/trpc.ts, for REST: a mutation authenticated by a cookie
-			// must echo the csrf_token cookie in x-csrf-token. A hook rather than a macro, so
-			// a new route has it without asking.
+			// As csrfGuard in trpc/trpc.ts. A hook, so that new routes have it too.
 			.onTransform({ as: "scoped" }, ({ request, auth, ctx }) => {
 				if (
 					request.method !== "GET" &&
@@ -71,10 +65,11 @@ export function restContext({
 				}
 			})
 
-			// protectedProcedure's check. An early answer, not the boundary: the service calls
-			// requireActor again.
+			// An early answer. The service calls requireActor again.
 			.macro({
 				signedIn: {
+					// For the OpenAPI document, which adds the CSRF pair (openapi/document.ts).
+					detail: { security: [{ bearerAuth: [] }, { accessCookie: [] }] },
 					transform({ ctx }) {
 						if (!ctx?.service) requireActor(ctx?.actor ?? null);
 					},

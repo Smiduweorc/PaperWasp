@@ -2,22 +2,6 @@ import type { Type } from "arktype";
 
 export type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
 
-/**
- * How lacewing lets a caller in, as http/auth.ts resolves it. The document builder turns
- * each level into security requirements (see securityFor in document.ts).
- *
- * open:          reads no credentials at all (the health probe).
- * anyone:        anonymous is welcome; a valid access token - the access_token cookie or
- *                a bearer header - changes what the caller gets, never whether they get in.
- * signedIn:      an access token is required; without one the answer is 401.
- * refreshCookie: the refresh_token cookie is the credential (auth refresh).
- *
- * CSRF is not a level of its own: any non-GET request whose access token arrives in the
- * cookie must also carry the x-csrf-token pair, whatever its level. The builder adds it
- * to every cookie alternative of every non-GET route.
- */
-export type Access = "open" | "anyone" | "signedIn" | "refreshCookie";
-
 export interface ApiResponse {
 	description: string;
 	/** JSON body as the client receives it. Omit for error statuses; they use ErrorBody. */
@@ -26,42 +10,54 @@ export interface ApiResponse {
 	setsCookies?: boolean;
 }
 
-export interface ApiRoute {
-	method: HttpMethod;
-	/** The full path, Elysia-style: `/api/v1/jobs/:id`. */
-	path: string;
-	/** Becomes the generated client's method name. Must be unique across the document. */
-	operationId: string;
+/** What Elysia cannot know about a route. Its path, method and input come from the route. */
+export interface Operation {
 	summary: string;
 	description?: string;
 	tags: readonly string[];
-	access: Access;
-	/** The tRPC procedure this route is a twin of, as `router.procedure`. */
+	/** The tRPC procedure that does the same, as `router.procedure`. */
 	procedure?: string;
-	/** The arktype objects the route validates with - the same objects, not copies. */
-	request?: {
-		params?: Type;
-		query?: Type;
-		body?: Type;
-	};
 	/** By status code. A string describes an error status. */
 	responses: Record<number, ApiResponse | string>;
 }
 
-const routes: ApiRoute[] = [];
+export interface ApiRoute extends Operation {
+	method: HttpMethod;
+	/** The full path, as in Elysia: `/api/v1/jobs/:id`. */
+	path: string;
+	operationId: string;
+	/** Without a session or an API key the answer is 401. */
+	signedIn: boolean;
+	params?: Type;
+	query?: Type;
+	body?: Type;
+}
+
+const operations = new Map<string, Operation>();
 const components = new Map<string, Type>();
 
-/** Called once per area file, at import time. */
-export const describeRoutes = (list: readonly ApiRoute[]): void => {
-	routes.push(...list);
-};
+/**
+ * Describes operations by id, which generated clients use as the method name. Returns what each
+ * route takes as `detail`.
+ */
+export function describeOperations<Id extends string>(
+	list: Record<Id, Operation>,
+): Record<Id, { operationId: string }> {
+	const details = Object.entries<Operation>(list).map(([operationId, operation]) => {
+		operations.set(operationId, operation);
 
-export const describedRoutes = (): readonly ApiRoute[] => routes;
+		return [operationId, { operationId }];
+	});
+
+	return Object.fromEntries(details);
+}
+
+export const operationOf = (operationId: string): Operation | undefined =>
+	operations.get(operationId);
 
 /**
- * Names a schema so the document lists it under components and refers to it by $ref
- * wherever it appears, and a generated client gets a class of that name. Two different
- * schemas under one id is an error.
+ * Lists a schema under components with this id, and refers to it by $ref. Two different schemas
+ * under one id is an error.
  */
 export const named = <T extends Type>(id: string, schema: T): T => {
 	const existing = components.get(id);

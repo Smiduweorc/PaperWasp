@@ -1,12 +1,11 @@
 import { Elysia } from "elysia";
 import type { AppDeps } from "../app";
 import { buildOpenApiDocument } from "../openapi";
+import { accountDocs } from "../openapi/paths/account";
 import { me } from "../services/account.service";
 import { currentKey } from "../services/apiKey.service";
 import { restContext } from "./context";
 import { REST_PREFIX } from "./prefix";
-
-const description = buildOpenApiDocument();
 
 export function accountRoutes(deps: AppDeps) {
 	return (
@@ -17,10 +16,13 @@ export function accountRoutes(deps: AppDeps) {
 			.get(
 				"/account",
 				({ ctx }) => (ctx.service ? currentKey(ctx.db, ctx.service) : me(ctx)),
-				{ signedIn: true },
+				{ detail: accountDocs.getAccount, signedIn: true },
 			)
 
 			// GET /api/v1/openapi.json. Also in production, where the page at /docs is off.
-			.get("/openapi.json", () => description, { signedIn: true })
+			.get("/openapi.json", () => buildOpenApiDocument(), {
+				detail: accountDocs.getDescription,
+				signedIn: true,
+			})
 	);
 }
