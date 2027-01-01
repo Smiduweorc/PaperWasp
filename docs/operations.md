@@ -7,7 +7,7 @@ How to install PaperWasp on one server with Docker Compose or on Kubernetes, and
 You need:
 
 - Docker 28 or later with Compose, and 8 cores and 16 GB of memory for all six workers. At rest, everything together uses about 2 GB, of which the virus scanner takes 1 GB.
-- [gVisor](https://gvisor.dev/docs/user_guide/install/) registered in Docker as `runsc`, with the runtime argument `--host-uds=open`. Without that argument a worker cannot reach the virus scanner. Tested with gVisor release-20261231.0 and Docker 29: every conversion of all five families in its own container, and a whole installation with the picture and data workers.
+- [gVisor](https://gvisor.dev/docs/user_guide/install/) registered in Docker as `runsc`, with the runtime argument `--host-uds=open`. Without that argument a worker cannot reach the virus scanner. Tested with gVisor release-20261231.0 and Docker 29.
 - Three host names that point to the server: for the app, the admin panel and the files.
 - A mail server, because people sign in with a code by email.
 
@@ -23,11 +23,11 @@ Then it asks for a backup, and nothing starts before you confirm it. Copy `secre
 
 `.env` holds the settings without secrets. Look at these before the first start:
 
-- `WORKERS_NET` is `172.31.254`, the start of the addresses in the workers' own network. Docker's name service does not answer inside gVisor, so the services that workers need have fixed addresses there. Change it if your network uses the same range.
+- `WORKERS_NET` is `172.16.254`, the start of the addresses in the workers' own network. Docker's name service does not answer inside gVisor, so the services that workers need have fixed addresses there. Change it if your network uses the same range. Do not choose one from `172.17` to `172.31` or in `192.168`, because Docker gives those to other networks by itself.
 - `TLS` is `internal`, which gives certificates that browsers do not trust. Set an email address to use Let's Encrypt, or put two files in `certs/` and set `TLS='/certs/tls.crt /certs/tls.key'`.
 - Neither PaperWasp nor the proxy here limits calls for each network address. Codes are limited for each account. If the app can be reached from outside your network, put a proxy or firewall in front that limits calls to `/trpc/session.*` for each address.
 - Administrators sign in to the user app with a code by email. Their authenticator works in the admin panel only, because the user app may not read it.
-- If `docker compose up` stops with an error of `migrate`, such as a lock timeout, run it again. Nothing is half done.
+- If `docker compose up` stops with an error of `migrate`, such as a lock timeout, run it again. That is safe.
 - `ADMIN_BIND` is `127.0.0.1`, so only the server itself reaches the admin panel, on port 8444. Set it to the server's address in your administrators' network. Never put it on the public address.
 
 Build the images and start. If you have them in a registry, set `REGISTRY` and `VERSION` in `.env` and leave out the build. Then create the first owner:
@@ -40,7 +40,7 @@ docker compose exec admin bun run src/cli/createOwner.ts --email ada@example.com
 
 The first start waits until the virus signatures are downloaded.
 
-To try PaperWasp on a machine without gVisor, use `./setup.sh --trial`. Converters then have one wall around them and not two, and the script does not ask for a backup. Use it with harmless files only.
+To try PaperWasp on a machine without gVisor, use `./setup.sh --trial`. Converters are then isolated by bubblewrap only, and the script does not ask for a backup. Use it with harmless files only.
 
 ### The virus scan
 
@@ -55,7 +55,7 @@ docker compose up --detach --force-recreate worker-image worker-document worker-
 	worker-media-large worker-ebook worker-data
 ```
 
-Your rules then apply to files of every size, which starts one more process for each file. A file that matches is refused as infected. A rule with a mistake stops the workers when they start, so that it is not missing without anybody noticing. If the setting for the pattern scan is off in the admin panel, your rules are off too.
+Your rules then apply to files of every size, which starts one more process for each file. A file that matches is refused as infected. A rule with a mistake stops the workers when they start. If the setting for the pattern scan is off in the admin panel, your rules are off too.
 
 On Kubernetes, put the rules in the value `workers.yaraRules`.
 
@@ -79,7 +79,7 @@ In the other order, every conversion fails with `scan_failed`.
 | API | PostgreSQL, RabbitMQ, storage, mail server | Its own session key |
 | Admin API | PostgreSQL, storage, mail server | Its own session key, and read access to the archive |
 
-Three things to know:
+Limits of this setup:
 
 - In Compose, the API and the Admin API can open any address outside, because Compose cannot limit a network to your mail server. Limit it in the server's firewall. The Helm chart does limit it.
 - The audit archive is in the same storage as the files. Object Lock stops everybody, the storage administrator included, from changing or deleting a seal before its time. It does not stop somebody who can delete the disk. For that, use a storage with other administrators.
@@ -118,7 +118,9 @@ Uploads and conversions wait or fail during the second step. RabbitMQ needs no b
 
 Do not use `pg_dump`. The audit trail is ordered by PostgreSQL's transaction numbers, and a restored dump starts them again. The sealer then stops with `Was the database restored from a dump?`. Move to a new major version of PostgreSQL with `pg_upgrade`, for the same reason.
 
-This gives you the state at the time of the backup. For recovery to any minute, archive the WAL with a tool such as pgBackRest. That has not been tested here.
+This gives you the state at the time of the backup. For recovery to any minute, archive the WAL with a tool such as pgBackRest. That has not been tested.
+
+To run this every night and send it to another place, see [Back up with Duplicati](deploy-and-backup.md#back-up-with-duplicati).
 
 ## Restore
 
@@ -142,16 +144,32 @@ The archive can now hold seals that are newer than the database. Nobody can remo
 ```sh
 ./setup.sh --audit-bucket paperwasp-audit-2
 docker compose run --rm continue-audit --from paperwasp-audit
-docker compose up --detach
+docker compose up --detach --force-recreate
 ```
+
+`--from` is the bucket you used until now, which is `AUDIT_BUCKET` in `secrets/all.env` before the first command. Do not leave out `--force-recreate`: the storage reads its permissions only when it starts, and without it the sealer stops with status 403. Save the new `secrets/all.env` in your safe place, because the bucket's name is in it.
 
 Keep the old bucket. It is the only record of what happened between the backup and the restore. The step itself is recorded in the audit trail as `audit.archive_continued`.
 
-Then check the chain in the admin panel under Audit, or without PaperWasp's server. Copy the archive to a folder, take the public key that the sealer logs when it starts, and run in `backend`:
+Then check the chain in the admin panel under Audit, or without PaperWasp's server. Copy the archive and the public key that the sealer logs when it starts:
 
 ```sh
-bun run verify-audit --archive ./archive --public-key ./audit.pub
+mkdir -p archive
+docker run --rm --user "$(id -u):$(id -g)" --network paperwasp_files --env-file secrets/admin.env \
+	--env RCLONE_S3_ENDPOINT=http://storage:9000 --env RCLONE_S3_PROVIDER=Other \
+	--volume "$PWD/archive:/archive" --entrypoint sh rclone/rclone -c \
+	'RCLONE_S3_ACCESS_KEY_ID=$AUDIT_S3_ACCESS_KEY RCLONE_S3_SECRET_ACCESS_KEY=$AUDIT_S3_SECRET_KEY \
+	rclone copy ":s3:$AUDIT_BUCKET" /archive'
+docker compose logs sealer --no-log-prefix | sed -n 's/.*"publicKey":"\([^"]*\)".*/\1/p' | tail -1 > audit.pub
 ```
+
+Then run in `backend`:
+
+```sh
+bun run verify-audit --archive ../deploy/compose/archive --public-key ../deploy/compose/audit.pub
+```
+
+It prints `Seals 1 to 10 match.`, or names the first seal that does not.
 
 ## Change a secret
 
@@ -177,7 +195,7 @@ If `SECRET_KEY` has leaked, everything it protects has to be made again: each we
 
 ## Scale
 
-Workers run out first. Add slots or containers:
+Workers are the first limit. Add slots or containers:
 
 ```sh
 docker compose up --detach --no-recreate --scale worker-image=2 worker-image
@@ -199,7 +217,7 @@ BULK_DEPARTMENT=... BULK_KEY=... SMALL_DEPARTMENT=... SMALL_KEY=... \
 bun deploy/loadtest/loadtest.ts --url https://app.example.com --file photo.png --to jpeg --bulk 400 --small 40
 ```
 
-One server is one point of failure. For more, use Kubernetes.
+If this server fails, everything stops. Kubernetes can run PaperWasp on several.
 
 ## Kubernetes
 
@@ -230,7 +248,7 @@ kubectl --namespace paperwasp exec deploy/paperwasp-admin -- \
 	bun run src/cli/createOwner.ts --email ada@example.com --name "Ada"
 ```
 
-Migrations run as a job before each install and upgrade. If the job fails, nothing else changes. `helm rollback paperwasp` brings back the previous version. If a new image cannot start, the old pods go on running.
+Migrations run as a job before each install and upgrade. If the job fails, the release is not changed. `helm rollback paperwasp` brings back the previous version. If a new image cannot start, the old pods go on running.
 
 Each worker pod runs its own virus scanner, which takes 1 GB of memory. Fewer pods with more slots waste less.
 
@@ -305,7 +323,7 @@ The log names the kind of work that fails. `release` means that no new files rea
 
 ### Files not deleted
 
-Files stay longer than you promised people. `paperwasp_overdue_file_seconds` is how late the oldest one is. Check that the storage runs and has free space, and read the error in the log of the dispatcher. It tries again every 10 seconds, and passes over a file that fails.
+Files are kept longer than the settings allow. `paperwasp_overdue_file_seconds` is how late the oldest one is. Check that the storage runs and has free space, and read the error in the log of the dispatcher. It tries again every 10 seconds, and passes over a file that fails.
 
 ### Infected file
 
@@ -325,7 +343,7 @@ Do not change the database or the archive before you know the cause, because tha
 
 ## When a server dies
 
-On one server, install Docker on a new one, copy back `.env`, `secrets/` and the backups, and follow Restore. You lose what happened since the backup.
+On one server, install Docker on a new one, copy back `.env`, `secrets/` and the backups, and follow [Restore](#restore), with both the database and the storage. You lose what happened since the backup.
 
 On Kubernetes, the pods start on another node. Files that were being converted there are tried again when the worker has been silent for 5 minutes. When only the worker process dies, RabbitMQ gives the file to another one at once.
 

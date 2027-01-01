@@ -2,3 +2,5 @@
 /.env
 /.env.unconfirmed
 /secrets/
+/archive/
+/audit.pub

@@ -63,9 +63,9 @@ x-worker: &worker
   networks: [workers]
   # Docker's own name service does not answer inside gVisor, so these have fixed addresses.
   extra_hosts:
-    - gateway:${WORKERS_NET:-172.31.254}.10
-    - rabbitmq:${WORKERS_NET:-172.31.254}.11
-    - storage:${WORKERS_NET:-172.31.254}.12
+    - gateway:${WORKERS_NET:-172.16.254}.10
+    - rabbitmq:${WORKERS_NET:-172.16.254}.11
+    - storage:${WORKERS_NET:-172.16.254}.12
   stop_grace_period: 330s
   depends_on:
     dispatcher: { condition: service_healthy }
@@ -152,7 +152,7 @@ services:
     environment: { <<: *settings, SERVICE_NAME: gateway }
     env_file: [unused.env, secrets/gateway.env]
     networks:
-      workers: { ipv4_address: "${WORKERS_NET:-172.31.254}.10" }
+      workers: { ipv4_address: "${WORKERS_NET:-172.16.254}.10" }
       database:
       broker:
       files:
@@ -228,7 +228,7 @@ services:
     <<: *small
     image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     user: postgres
-    # The planner's guesses assume a disk that turns.
+    # PostgreSQL's default, 4, is for hard disks.
     command: postgres -c shared_buffers=512MB -c max_connections=100 -c random_page_cost=1.1
     environment: { POSTGRES_USER: paperwasp, POSTGRES_DB: paperwasp }
     env_file: secrets/postgres.env
@@ -257,7 +257,7 @@ services:
       RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-kernel inet_dist_use_interface {127,0,0,1}"
     networks:
       broker:
-      workers: { ipv4_address: "${WORKERS_NET:-172.31.254}.11" }
+      workers: { ipv4_address: "${WORKERS_NET:-172.16.254}.11" }
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
       - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
@@ -286,7 +286,7 @@ services:
       -volume.max=0 -master.volumeSizeLimitMB=1024 -master.telemetry=false
     networks:
       files:
-      workers: { ipv4_address: "${WORKERS_NET:-172.31.254}.12" }
+      workers: { ipv4_address: "${WORKERS_NET:-172.16.254}.12" }
       downloads:
     volumes:
       - storage-data:/data
@@ -447,8 +447,8 @@ networks:
     ipam:
       config:
         # Everybody without a fixed address gets one from the second half.
-        - subnet: ${WORKERS_NET:-172.31.254}.0/24
-          ip_range: ${WORKERS_NET:-172.31.254}.128/25
+        - subnet: ${WORKERS_NET:-172.16.254}.0/24
+          ip_range: ${WORKERS_NET:-172.16.254}.128/25
   egress: *closed
   metrics: *closed
   # These reach the outside: the proxy's ports, the mail server, webhooks and signatures.

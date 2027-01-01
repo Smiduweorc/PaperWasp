@@ -201,14 +201,14 @@ COMPOSE_PROFILES=\${SCAN}
 # Set /etc/paperwasp/yara here to use your own rules in rules/*.yar.
 YARA_RULES_DIR=
 # The first three numbers of the workers' own network. Change them if your network uses them.
-WORKERS_NET=${WORKERS_NET:-172.31.254}
+WORKERS_NET=${WORKERS_NET:-172.16.254}
 # Tasks sent to one queue ahead of time: about twice the slots of its workers.
 QUEUE_WINDOW=8
 SETTINGS
 }
 
-# Compose refuses to start without .env, so this is what makes the backup compulsory. The code
-# comes from the copy itself: saying "yes" would prove nothing.
+# Compose does not start without .env, so nobody can skip the backup. The code comes from the copied
+# file, which shows that there is a copy.
 confirm_backup() {
 	local code="${1:-}" wanted
 	[ -f "$UNCONFIRMED" ] || fail "there is no backup to confirm"

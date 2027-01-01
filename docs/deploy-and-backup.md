@@ -1,6 +1,6 @@
 # Deploying and backing up PaperWasp
 
-Which way to install it, and how to get copies of it off the server. The commands for installing, upgrading and restoring are in [Running PaperWasp](operations.md).
+Which way to install it, and how to send backups to another place. The commands for installing, upgrading and restoring are in [Running PaperWasp](operations.md).
 
 ## Ways to deploy
 
@@ -30,7 +30,7 @@ RabbitMQ and the virus signatures need no backup. The volume `proxy-data` holds 
 
 Do not point Duplicati at the Docker volumes. Copying the files of a running database or storage gives a backup that may not restore. Let a script write finished copies to a folder, and let [Duplicati](https://duplicati.com/) send that folder away.
 
-These steps have not been run against an installation.
+These steps were run once with Duplicati on a small installation: export, backup, all volumes deleted, restore into an empty folder. Files, sign-in, webhooks and the audit trail worked afterwards. Large amounts of data have not been tried.
 
 ### 1. Export the database and files
 
@@ -46,12 +46,12 @@ mkdir -p "$out"
 
 # Database first, storage second.
 docker compose exec -T postgres pg_basebackup --username paperwasp --pgdata - \
-	--format tar --wal-method fetch --checkpoint fast | gzip --rsyncable >"$out/database.tmp"
+	--format tar --wal-method fetch --checkpoint fast | gzip >"$out/database.tmp"
 
 trap 'docker compose up --detach' EXIT
 docker compose stop storage-door storage
 docker compose run --rm -T --no-deps --entrypoint tar storage -C /data -cf - . |
-	gzip --rsyncable >"$out/storage.tmp"
+	gzip >"$out/storage.tmp"
 
 mv "$out/database.tmp" "$out/database.tar.gz"
 mv "$out/storage.tmp" "$out/storage.tar.gz"
@@ -63,7 +63,9 @@ Uploads and conversions wait or fail while the storage is copied. Run it at a qu
 0 2 * * * /usr/local/sbin/paperwasp-export
 ```
 
-The folder needs room for two copies of the database and the files, because the old export stays until the new one is complete. `--rsyncable` lets Duplicati upload less when little has changed.
+The folder needs room for two copies of the database and the files, because the old export stays until the new one is complete. If a step fails, the old export stays as it is and PaperWasp starts again.
+
+Duplicati uploaded nearly the whole export on every run, even when little had changed. Plan the schedule, the connection and the space at the destination for that.
 
 Do not use `pg_dump`. The audit sealer [stops after a restored dump](operations.md#back-up).
 
@@ -74,19 +76,22 @@ Do not use `pg_dump`. The audit sealer [stops after a restored dump](operations.
 | Data | `/var/backups/paperwasp` | After the export has finished |
 | Secrets and settings | `secrets/`, `.env`, `certs/`, `rules/` | After each change |
 
+The second job is in addition to the copy of `secrets/all.env` that `setup.sh` asks for before the first start.
+
 Give the two jobs different destinations and passphrases. Whoever gets both the database and `SECRET_KEY` can read what it protects. Keep the passphrases somewhere other than this server.
 
 Duplicati needs to run as a user that can read these folders. If it runs in a container, mount them read-only.
 
 Let an alert reach you when the export or a job fails.
 
-A script could also be started by Duplicati itself with `run-script-before-required`, but its [default timeout](https://docs.duplicati.com/automation-and-integration/scripts) is 60 seconds, which a large export will pass. A separate cron job avoids that.
+Duplicati can also start the script itself with `run-script-before-required`. Its [default timeout](https://docs.duplicati.com/automation-and-integration/scripts) is 60 seconds, too short for a large export.
 
 ### 3. Restore
 
 1. Restore both jobs with Duplicati to an empty folder.
-2. Put `secrets/`, `.env`, `certs/` and `rules/` back into `deploy/compose`.
-3. Follow [Restore](operations.md#restore) with `database.tar.gz` and `storage.tar.gz`. It continues the audit trail in a new bucket, which you must not skip.
+2. On a new server, install Docker and gVisor, and get the same version of PaperWasp. Build or pull its images.
+3. Put `secrets/`, `.env`, `certs/` and `rules/` back into `deploy/compose`. Do not run `./setup.sh` without an option there, because this folder is already set up.
+4. Follow [Restore](operations.md#restore) with `database.tar.gz` and `storage.tar.gz`, including the part about the new bucket for the audit trail.
 
 Try this on a spare machine before you rely on it, and again from time to time.
 
@@ -94,11 +99,11 @@ Try this on a spare machine before you rely on it, and again from time to time.
 
 restic, BorgBackup or Kopia can take the place of Duplicati in the same way: they pick up the export folder. None has been tried with PaperWasp.
 
-To recover to any minute instead of the last export, archive the database's WAL with [pgBackRest](https://pgbackrest.org/). This has not been tested either.
+To recover to any minute, archive the database's WAL with [pgBackRest](https://pgbackrest.org/). This has not been tested either.
 
 ## Back up on Kubernetes
 
-The script above is for Compose. On Kubernetes the database and storage are yours, so use their tools:
+The script above is for Compose. On Kubernetes the database and storage are yours, so use the tools made for them:
 
 - PostgreSQL: physical backups with WAL archiving, not `pg_dump`.
 - Storage: replication or backup of both buckets. Take the database copy first.
