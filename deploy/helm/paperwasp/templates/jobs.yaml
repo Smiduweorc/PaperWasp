@@ -1,0 +1,39 @@
+{{- if not .Values.secretKeyBackedUp }}
+{{- fail "Store SECRET_KEY outside the cluster first, then set secretKeyBackedUp to true. Nobody can recover it." }}
+{{- end }}
+{{- $jobs := dict "migrate" "bun run src/cli/migrate.ts && bun run src/cli/databaseRoles.ts" }}
+{{- if .Values.buckets.create }}
+{{- $_ := set $jobs "buckets" "bun run src/cli/createBucket.ts" }}
+{{- end }}
+{{- range $name, $command := $jobs }}
+{{- $here := dict "root" $ "name" $name "image" "backend" }}
+---
+# Runs before an install and before every upgrade. If it fails, nothing else changes.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  {{- include "paperwasp.meta" $here | nindent 2 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels: {{- include "paperwasp.selector" $here | nindent 8 }}
+    spec:
+      {{- include "paperwasp.pod" $ | nindent 6 }}
+      restartPolicy: Never
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: {{ $name }}
+          image: {{ include "paperwasp.image" $here }}
+          {{- include "paperwasp.container" $ | nindent 10 }}
+          command: [sh, -c, {{ $command | quote }}]
+          env: {{- include "paperwasp.settings" $here | nindent 12 }}
+          envFrom: [{ secretRef: { name: {{ $.Values.secretPrefix }}-{{ $name }} } }]
+          resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+{{- end }}

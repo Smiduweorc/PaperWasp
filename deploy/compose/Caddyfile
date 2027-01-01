@@ -1,0 +1,55 @@
+{
+	admin off
+	http_port 8080
+	https_port 8443
+}
+
+{$APP_HOST} {
+	tls {$TLS}
+	reverse_proxy api:3000
+}
+
+# File bytes have a host of their own, so that a file can never run script in the web app.
+{$FILES_HOST} {
+	tls {$TLS}
+	header {
+		X-Content-Type-Options nosniff
+		Content-Security-Policy "default-src 'none'; sandbox"
+	}
+
+	# Only signed links to the files. The audit archive is in the same storage.
+	@signed {
+		path /paperwasp-files/*
+		method GET HEAD PUT
+		query X-Amz-Signature=*
+	}
+	@preflight {
+		path /paperwasp-files/*
+		method OPTIONS
+	}
+	handle @signed {
+		reverse_proxy storage:9000
+	}
+	handle @preflight {
+		reverse_proxy storage:9000
+	}
+	handle {
+		respond 404
+	}
+
+	# Who fetched which file, without the part of the link that would open it.
+	log {
+		format filter {
+			request>uri query {
+				delete X-Amz-Signature
+				delete X-Amz-Credential
+			}
+		}
+	}
+}
+
+# Another port, because a caller of the public port can name any host.
+{$ADMIN_HOST}:8444 {
+	tls {$TLS}
+	reverse_proxy admin:3000
+}

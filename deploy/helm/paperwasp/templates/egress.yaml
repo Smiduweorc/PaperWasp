@@ -1,0 +1,38 @@
+{{- $here := dict "root" $ "name" "egress" "image" "egress" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata: {{- include "paperwasp.meta" $here | nindent 2 }}
+spec:
+  replicas: {{ .Values.egress.replicas }}
+  selector: { matchLabels: { {{- include "paperwasp.selector" $here | replace "\n" ", " -}} } }
+  template:
+    metadata:
+      labels: {{- include "paperwasp.selector" $here | nindent 8 }}
+    spec:
+      {{- include "paperwasp.pod" $ | nindent 6 }}
+      {{- include "paperwasp.spread" $here | nindent 6 }}
+      securityContext: { runAsNonRoot: true, runAsUser: 65532, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: egress
+          image: {{ include "paperwasp.image" $here }}
+          {{- include "paperwasp.container" $ | nindent 10 }}
+          args: {{- toYaml .Values.egress.args | nindent 12 }}
+          ports: [{ name: proxy, containerPort: 4750 }]
+          readinessProbe: { tcpSocket: { port: proxy } }
+          resources: {{- toYaml .Values.egress.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata: {{- include "paperwasp.meta" $here | nindent 2 }}
+spec:
+  selector: {{- include "paperwasp.selector" $here | nindent 4 }}
+  ports: [{ name: proxy, port: 4750, targetPort: proxy }]
+{{- if gt (int .Values.egress.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {{- include "paperwasp.meta" $here | nindent 2 }}
+spec:
+  maxUnavailable: 1
+  selector: { matchLabels: { {{- include "paperwasp.selector" $here | replace "\n" ", " -}} } }
+{{- end }}

@@ -1,0 +1,465 @@
+# A complete installation on one server. Run ./setup.sh first; docs/operations.md has the rest.
+name: paperwasp
+
+x-small: &small
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 256
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+x-backend: &backend
+  <<: *small
+  image: ${REGISTRY:-paperwasp}/backend:${VERSION:-dev}
+  build: { context: ../.., dockerfile: backend/Dockerfile }
+  tmpfs: [/tmp]
+  mem_limit: 512m
+  cpus: 2
+  stop_grace_period: 30s
+  healthcheck: &ready
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9464/ready"]
+    interval: 15s
+    timeout: 6s
+    retries: 4
+    start_period: 60s
+    start_interval: 2s
+
+# No secrets here. Each process gets its own from secrets/<name>.env.
+x-settings: &settings
+  WEB_URL: ${APP_URL:?run ./setup.sh first, and confirm the backup of the secrets}
+  # For links in emails.
+  APP_URL: ${APP_URL}
+  ADMIN_URL: ${ADMIN_URL}
+  CORS_ORIGIN: ${APP_URL}
+  JWT_ISSUER: ${APP_URL}
+  JWT_AUDIENCE: ${APP_URL}/trpc
+  MAIL_FROM: ${MAIL_FROM}
+  S3_ENDPOINT: http://storage:9000
+  S3_PUBLIC_ENDPOINT: ${FILES_URL}
+  S3_WORKER_ENDPOINT: http://storage:9000
+  S3_BUCKET: paperwasp-files
+  AUDIT_S3_ENDPOINT: http://storage:9000
+  AUDIT_KEEP_DAYS: ${AUDIT_KEEP_DAYS:-365}
+  QUEUE_WINDOW: ${QUEUE_WINDOW:-8}
+
+x-after: &after
+  migrate: { condition: service_completed_successfully }
+  buckets: { condition: service_completed_successfully }
+  rabbitmq: { condition: service_healthy }
+
+x-worker: &worker
+  <<: *small
+  runtime: ${WORKER_RUNTIME:-runsc}
+  # bubblewrap makes a new user namespace for each converter. The profile allows that and
+  # nothing else on top of Docker's own; systempaths lets it mount a /proc of its own.
+  security_opt:
+    - no-new-privileges:true
+    - systempaths=unconfined
+    - seccomp=../../worker/seccomp.json
+  pids_limit: 1024
+  networks: [workers]
+  # Docker's own name service does not answer inside gVisor, so these have fixed addresses.
+  extra_hosts:
+    - gateway:${WORKERS_NET:-172.31.254}.10
+    - rabbitmq:${WORKERS_NET:-172.31.254}.11
+    - storage:${WORKERS_NET:-172.31.254}.12
+  stop_grace_period: 330s
+  depends_on:
+    dispatcher: { condition: service_healthy }
+    gateway: { condition: service_healthy }
+    clamd: { condition: service_healthy, required: false }
+
+services:
+  proxy:
+    <<: *small
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    user: "1000:1000"
+    environment:
+      APP_HOST: ${APP_HOST}
+      ADMIN_HOST: ${ADMIN_HOST}
+      FILES_HOST: ${FILES_HOST}
+      TLS: ${TLS:-internal}
+    ports:
+      - "${PUBLIC_BIND:-0.0.0.0}:${HTTP_PORT:-80}:8080"
+      - "${PUBLIC_BIND:-0.0.0.0}:${HTTPS_PORT:-443}:8443"
+      # The admin panel has its own address, for the administrators' network only.
+      - "${ADMIN_BIND:-127.0.0.1}:${ADMIN_PORT:-8444}:8444"
+    networks: [edge, web, downloads]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+      - proxy-data:/data
+    tmpfs: ["/config:uid=1000,gid=1000"]
+    mem_limit: 256m
+    cpus: 2
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8443"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 2s
+    depends_on:
+      proxy-volume: { condition: service_completed_successfully }
+
+  # A new volume belongs to root, and Caddy does not run as root.
+  proxy-volume:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    command: chown 1000:1000 /data
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    volumes: ["proxy-data:/data"]
+
+  api:
+    <<: *backend
+    environment:
+      <<: *settings
+      SERVICE_NAME: api
+      SURFACE: user
+      WEB_ROOT: /app/web/user
+      TRUSTED_PROXY_HOPS: 1
+    env_file: [unused.env, secrets/api.env]
+    networks: [web, database, broker, files, mail, metrics]
+    depends_on: *after
+
+  admin:
+    <<: *backend
+    environment:
+      <<: *settings
+      SERVICE_NAME: admin
+      SURFACE: admin
+      WEB_ROOT: /app/web/admin
+      TRUSTED_PROXY_HOPS: 1
+      # The names inside its tokens differ from the API's, and so does the key.
+      WEB_URL: ${ADMIN_URL}
+      CORS_ORIGIN: ${ADMIN_URL}
+      JWT_ISSUER: ${ADMIN_URL}
+      JWT_AUDIENCE: ${ADMIN_URL}/trpc
+      SESSION_HOURS: 1
+    env_file: [unused.env, secrets/admin.env]
+    networks: [web, database, files, mail, metrics]
+    depends_on: &after-data
+      migrate: { condition: service_completed_successfully }
+      buckets: { condition: service_completed_successfully }
+
+  gateway:
+    <<: *backend
+    command: bun run src/gateway.ts
+    environment: { <<: *settings, SERVICE_NAME: gateway }
+    env_file: [unused.env, secrets/gateway.env]
+    networks:
+      workers: { ipv4_address: "${WORKERS_NET:-172.31.254}.10" }
+      database:
+      broker:
+      files:
+      metrics:
+    depends_on: *after
+
+  dispatcher:
+    <<: *backend
+    command: bun run src/dispatcher.ts
+    environment: { <<: *settings, SERVICE_NAME: dispatcher }
+    env_file: [unused.env, secrets/dispatcher.env]
+    networks: [database, broker, files, metrics]
+    depends_on: *after
+
+  notifier:
+    <<: *backend
+    command: bun run src/notifier.ts
+    environment:
+      <<: *settings
+      SERVICE_NAME: notifier
+      EGRESS_PROXY_URL: http://egress:4750
+      # Your own authority, when internal receivers have certificates from it.
+      NODE_EXTRA_CA_CERTS: ${EXTRA_CA_FILE:-}
+    env_file: [unused.env, secrets/notifier.env]
+    volumes: ["./certs:/certs:ro"]
+    networks: [database, broker, egress, metrics]
+    depends_on: { <<: *after, egress: { condition: service_started } }
+
+  sealer:
+    <<: *backend
+    command: bun run src/sealer.ts
+    environment: { <<: *settings, SERVICE_NAME: sealer }
+    env_file: [unused.env, secrets/sealer.env]
+    networks: [database, files, metrics]
+    depends_on: *after-data
+
+  # Runs before every start, so that an upgrade brings its migrations and rights.
+  migrate:
+    <<: *backend
+    command: sh -c "bun run src/cli/migrate.ts && bun run src/cli/databaseRoles.ts"
+    environment: { <<: *settings, SERVICE_NAME: migrate }
+    env_file: [unused.env, secrets/migrate.env]
+    networks: [database]
+    restart: "no"
+    healthcheck: { disable: true }
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  buckets:
+    <<: *backend
+    command: bun run src/cli/createBucket.ts
+    environment: { <<: *settings, SERVICE_NAME: buckets }
+    env_file: [unused.env, secrets/buckets.env]
+    networks: [files]
+    restart: "no"
+    healthcheck: { disable: true }
+    depends_on:
+      storage-door: { condition: service_healthy }
+
+  # Only after a restore: docker compose run --rm continue-audit --from <old bucket>
+  continue-audit:
+    <<: *backend
+    profiles: [restore]
+    entrypoint: bun run src/cli/continueAudit.ts
+    environment: { <<: *settings, SERVICE_NAME: continue-audit }
+    env_file: [unused.env, secrets/migrate.env, secrets/buckets.env]
+    networks: [database, files]
+    restart: "no"
+    healthcheck: { disable: true }
+    depends_on: *after-data
+
+  postgres:
+    <<: *small
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+    user: postgres
+    # The planner's guesses assume a disk that turns.
+    command: postgres -c shared_buffers=512MB -c max_connections=100 -c random_page_cost=1.1
+    environment: { POSTGRES_USER: paperwasp, POSTGRES_DB: paperwasp }
+    env_file: secrets/postgres.env
+    networks: [database]
+    volumes: ["postgres-data:/var/lib/postgresql"]
+    tmpfs: ["/tmp", "/run/postgresql:uid=70,gid=70"]
+    shm_size: 256m
+    mem_limit: 2g
+    cpus: 4
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "paperwasp", "-d", "paperwasp"]
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 1s
+
+  rabbitmq:
+    <<: *small
+    image: rabbitmq:4.3-alpine@sha256:6b69c00811989ff9effcaa0614e7cf7952415b25de2cf4886fc4184398085f01
+    user: rabbitmq
+    environment:
+      # Everything but 5672 stays inside the container: workers share a network with it.
+      RABBITMQ_NODENAME: rabbit@localhost
+      ERL_EPMD_ADDRESS: 127.0.0.1
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "-kernel inet_dist_use_interface {127,0,0,1}"
+    networks:
+      broker:
+      workers: { ipv4_address: "${WORKERS_NET:-172.31.254}.11" }
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+      - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./rabbitmq-plugins:/etc/rabbitmq/enabled_plugins:ro
+      - ./secrets/rabbitmq.json:/etc/rabbitmq/definitions.json:ro
+    tmpfs: [/tmp]
+    mem_limit: 1g
+    cpus: 2
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_listener", "5672"]
+      interval: 30s
+      timeout: 15s
+      start_period: 90s
+      start_interval: 5s
+
+  # Only its S3 interface asks who is calling, so all its ports stay on 127.0.0.1 and
+  # storage-door lets S3 through.
+  storage:
+    <<: *small
+    image: chrislusf/seaweedfs@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    user: "1000:1000"
+    command: >-
+      server -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3 -s3.config=/etc/seaweedfs/s3.json
+      -s3.iam=false -s3.port.iceberg=0 -s3.port.lance=0
+      -volume.max=0 -master.volumeSizeLimitMB=1024 -master.telemetry=false
+    networks:
+      files:
+      workers: { ipv4_address: "${WORKERS_NET:-172.31.254}.12" }
+      downloads:
+    volumes:
+      - storage-data:/data
+      - ./secrets/s3.json:/etc/seaweedfs/s3.json:ro
+    tmpfs: ["/tmp:uid=1000,gid=1000"]
+    mem_limit: 2g
+    cpus: 4
+    stop_grace_period: 60s
+
+  storage-door:
+    <<: *small
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    user: "1000:1000"
+    command: caddy reverse-proxy --from :9000 --to 127.0.0.1:8333
+    network_mode: service:storage
+    tmpfs: ["/data:uid=1000,gid=1000", "/config:uid=1000,gid=1000"]
+    mem_limit: 128m
+    cpus: 2
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/healthz"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 2s
+    depends_on: [storage]
+
+  egress:
+    <<: *small
+    image: ${REGISTRY:-paperwasp}/egress:${VERSION:-dev}
+    build: ../smokescreen
+    # Refuses private addresses. To allow an internal receiver: --allow-address=10.1.2.3:443
+    command: ${EGRESS_ARGS:-}
+    networks: [egress, outside]
+    mem_limit: 128m
+    cpus: 1
+
+  # Serves the scanner over a socket in a shared folder. It has no network at all.
+  clamd:
+    <<: *small
+    # SCAN in .env chooses the profile, so "off" leaves the scanner out.
+    profiles: [clamd]
+    image: ${REGISTRY:-paperwasp}/clamd:${VERSION:-dev}
+    build: { context: ../../worker, target: clamd }
+    network_mode: none
+    # /tmp holds each file while it is scanned, up to 2 GB: on disk, not in memory.
+    volumes: ["clamav-data:/var/lib/clamav:ro", "clamav-socket:/run/clamav", /tmp]
+    mem_limit: 3g
+    cpus: 2
+    healthcheck:
+      test:
+        - CMD
+        - perl
+        - -MIO::Socket::UNIX
+        - -e
+        - '$$s = IO::Socket::UNIX->new("/run/clamav/clamd.sock") or exit 1; print $$s "nPING\n"; exit(<$$s> !~ /PONG/)'
+      interval: 30s
+      timeout: 10s
+      start_period: 300s
+      start_interval: 3s
+    depends_on:
+      clamav-update: { condition: service_healthy }
+
+  clamav-update:
+    <<: *small
+    profiles: [clamd]
+    image: ${REGISTRY:-paperwasp}/clamd:${VERSION:-dev}
+    entrypoint: [freshclam, --daemon, --foreground, --stdout, --checks=12]
+    networks: [outside]
+    volumes: ["clamav-data:/var/lib/clamav"]
+    tmpfs: [/tmp, "/var/log/clamav:mode=1777"]
+    mem_limit: 2g
+    cpus: 1
+    healthcheck:
+      test: ["CMD-SHELL", "ls /var/lib/clamav/main.* /var/lib/clamav/daily.*"]
+      interval: 60s
+      start_period: 600s
+      start_interval: 5s
+
+  worker-image:
+    <<: *worker
+    image: ${REGISTRY:-paperwasp}/worker-image:${VERSION:-dev}
+    build: { context: ../../worker, target: image }
+    environment: &worker-settings
+      QUEUE: convert.image
+      SLOTS: ${IMAGE_SLOTS:-2}
+      GATEWAY_URL: http://gateway:3100
+      DRAIN_SECONDS: 300
+      ALLOW_SINGLE_ISOLATION: ${ALLOW_SINGLE_ISOLATION:-false}
+      # /etc/paperwasp/yara turns on your own rules in rules/*.yar.
+      YARA_RULES_DIR: ${YARA_RULES_DIR:-}
+      SCAN: ${SCAN:-clamd}
+    env_file: [secrets/worker-image.env]
+    volumes:
+      &worker-volumes ["clamav-socket:/run/clamav", "./rules:/etc/paperwasp/yara:ro", /scratch]
+    # The sandbox limits one task to 2 GB of memory, and to 4 GB for media.
+    mem_limit: 4g
+    cpus: 2
+
+  worker-document:
+    <<: *worker
+    image: ${REGISTRY:-paperwasp}/worker-document:${VERSION:-dev}
+    build: { context: ../../worker, target: document }
+    environment: { <<: *worker-settings, QUEUE: convert.document, SLOTS: 1 }
+    env_file: [secrets/worker-document.env]
+    volumes: *worker-volumes
+    mem_limit: 3g
+    cpus: 2
+
+  worker-media: &media
+    <<: *worker
+    image: ${REGISTRY:-paperwasp}/worker-media:${VERSION:-dev}
+    build: { context: ../../worker, target: media }
+    environment: { <<: *worker-settings, QUEUE: convert.media, SLOTS: 1 }
+    env_file: [secrets/worker-media.env]
+    volumes: *worker-volumes
+    mem_limit: 5g
+    cpus: 4
+
+  # Files over 1 GB, so that a long film does not hold up short clips.
+  worker-media-large:
+    <<: *media
+    environment: { <<: *worker-settings, QUEUE: convert.media-large, SLOTS: 1 }
+
+  worker-ebook:
+    <<: *worker
+    image: ${REGISTRY:-paperwasp}/worker-ebook:${VERSION:-dev}
+    build: { context: ../../worker, target: ebook }
+    environment: { <<: *worker-settings, QUEUE: convert.ebook, SLOTS: 1 }
+    env_file: [secrets/worker-ebook.env]
+    volumes: *worker-volumes
+    mem_limit: 3g
+    cpus: 2
+
+  worker-data:
+    <<: *worker
+    image: ${REGISTRY:-paperwasp}/worker-data:${VERSION:-dev}
+    build: { context: ../../worker, target: data }
+    environment: { <<: *worker-settings, QUEUE: convert.data, SLOTS: 1 }
+    env_file: [secrets/worker-data.env]
+    volumes: *worker-volumes
+    mem_limit: 2g
+    cpus: 1
+
+# "isolated": without it a container still reaches every port that the server itself opens.
+x-closed: &closed
+  internal: true
+  driver_opts: { com.docker.network.bridge.gateway_mode_ipv4: isolated }
+
+networks:
+  web: *closed
+  database: *closed
+  broker: *closed
+  files: *closed
+  # The proxy and the storage only, so that the proxy cannot reach the worker gateway.
+  downloads: *closed
+  workers:
+    <<: *closed
+    ipam:
+      config:
+        # Everybody without a fixed address gets one from the second half.
+        - subnet: ${WORKERS_NET:-172.31.254}.0/24
+          ip_range: ${WORKERS_NET:-172.31.254}.128/25
+  egress: *closed
+  metrics: *closed
+  # These reach the outside: the proxy's ports, the mail server, webhooks and signatures.
+  edge:
+  mail:
+  outside:
+
+volumes:
+  proxy-data:
+  postgres-data:
+  rabbitmq-data:
+  storage-data:
+  clamav-data:
+  clamav-socket:

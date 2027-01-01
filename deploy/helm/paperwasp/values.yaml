@@ -1,0 +1,139 @@
+# PostgreSQL, RabbitMQ and the storage are not part of this chart. docs/operations.md,
+# "Kubernetes", lists what they must allow and which Secrets you create first.
+
+image:
+  registry: "" # for example registry.example.com/paperwasp
+  # One tag for all images. A digest per image wins over it.
+  tag: ""
+  pullPolicy: IfNotPresent
+  pullSecrets: []
+  digests: {} # backend: sha256:..., worker-image: sha256:..., clamd: ..., egress: ...
+
+# Set this to true once SECRET_KEY is stored outside the cluster, apart from the backups of the
+# database. Without it everybody has to set up their authenticator again. Nothing installs before.
+secretKeyBackedUp: false
+
+# Every process reads its secrets from its own Secret: <prefix>-api, <prefix>-admin and so on.
+secretPrefix: paperwasp
+
+urls:
+  app: "" # https://app.example.com
+  admin: "" # https://admin.example.com
+  files: "" # https://files.example.com: the storage, as browsers reach it
+
+mailFrom: ""
+
+storage:
+  endpoint: "" # https://s3.internal.example.com: as pods reach it
+  region: us-east-1
+  bucket: paperwasp-files
+audit:
+  endpoint: "" # empty: the same storage. Better one with its own administrators
+  bucket: paperwasp-audit
+  keepDays: 365
+
+# Where the outside services are, as NetworkPolicy peers. All but mail are required, because
+# a policy with an empty list would allow every address.
+network:
+  database: { port: 5432, to: [] } # to: [{ ipBlock: { cidr: 10.0.5.0/28 } }]
+  broker: { port: 5671, to: [] }
+  storage: { port: 443, to: [] }
+  audit: { port: 443, to: [] } # empty: the same as storage
+  mail: { port: 465, to: [] }
+  # Who may call the API and the admin panel: your ingress controllers.
+  appFrom: [] # [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress } } }]
+  adminFrom: []
+  metricsFrom: [] # Prometheus
+  dns:
+    - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+
+ingress:
+  app: { enabled: false, className: "", annotations: {}, tlsSecret: "" }
+  # Give the admin panel an ingress class that only the administrators' network reaches.
+  admin: { enabled: false, className: "", annotations: {}, tlsSecret: "" }
+
+# Proxies in front of a pod that add to X-Forwarded-For. Too high lets callers fake addresses.
+trustedProxyHops: 1
+# Tasks sent to one queue ahead of time: about twice the slots of its workers.
+queueWindow: 200
+
+processes:
+  api:
+    replicas: 3
+    autoscaling: { enabled: true, max: 12, cpu: 70 }
+    resources: { requests: { cpu: 500m, memory: 256Mi }, limits: { memory: 512Mi } }
+  admin:
+    replicas: 2
+    resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
+  gateway:
+    replicas: 2
+    autoscaling: { enabled: true, max: 6, cpu: 70 }
+    resources: { requests: { cpu: 500m, memory: 256Mi }, limits: { memory: 512Mi } }
+  dispatcher:
+    replicas: 2
+    resources: { requests: { cpu: 250m, memory: 256Mi }, limits: { memory: 512Mi } }
+  notifier:
+    replicas: 2
+    resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
+  sealer:
+    replicas: 1
+    resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
+
+egress:
+  replicas: 2
+  args: [] # ["--allow-address=10.1.2.3:443"] for a receiver inside your network, and then
+  extraTo: [] # [{ ipBlock: { cidr: 10.1.2.3/32 } }]
+  resources: { requests: { cpu: 50m, memory: 32Mi }, limits: { memory: 128Mi } }
+
+# Creates the buckets with <prefix>-buckets. Off when you create them yourself.
+buckets: { create: false }
+
+# Virus signatures: one pod fetches them, every worker pod reads the same volume.
+clamav:
+  # Before you set this to false, switch the virus scan off in the admin panel.
+  # Otherwise every conversion fails with scan_failed.
+  enabled: true
+  storageClassName: ""
+  accessMode: ReadWriteMany
+  resources: { requests: { cpu: 500m, memory: 1536Mi }, limits: { memory: 3Gi } }
+
+workers:
+  # gVisor, the second wall around the converters. Its handler needs --host-uds=open,
+  # or the workers cannot reach the virus scanner.
+  runtimeClassName: gvisor
+  # For a test with harmless files, on a cluster without gVisor.
+  allowSingleIsolation: false
+  seccompProfile: { type: RuntimeDefault }
+  procMount: ""
+  hostUsers: null
+  drainSeconds: 300
+  # Your own YARA rules, by file name: { macros.yar: "rule ... { ... }" }. A rule with a
+  # mistake stops the new workers when they start.
+  yaraRules: {}
+  nodeSelector: {}
+  tolerations: []
+  # Scales each family by its waiting files. Needs KEDA and Prometheus.
+  keda:
+    enabled: false
+    prometheus: "" # http://prometheus.monitoring.svc:9090
+  families:
+    image:
+      { image: worker-image, replicas: 2, max: 20, slots: 2, cpu: "2", memory: 4Gi, scratch: 20Gi }
+    document:
+      {
+        image: worker-document,
+        replicas: 2,
+        max: 20,
+        slots: 1,
+        cpu: "1",
+        memory: 3Gi,
+        scratch: 20Gi,
+      }
+    media:
+      { image: worker-media, replicas: 1, max: 10, slots: 1, cpu: "4", memory: 5Gi, scratch: 50Gi }
+    media-large:
+      { image: worker-media, replicas: 1, max: 5, slots: 1, cpu: "4", memory: 5Gi, scratch: 100Gi }
+    ebook:
+      { image: worker-ebook, replicas: 1, max: 5, slots: 1, cpu: "1", memory: 3Gi, scratch: 20Gi }
+    data:
+      { image: worker-data, replicas: 1, max: 5, slots: 1, cpu: "1", memory: 2Gi, scratch: 20Gi }

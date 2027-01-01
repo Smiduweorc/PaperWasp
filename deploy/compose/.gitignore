@@ -1,0 +1,4 @@
+# Written by setup.sh
+/.env
+/.env.unconfirmed
+/secrets/

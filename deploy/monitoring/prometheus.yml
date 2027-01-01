@@ -1,0 +1,35 @@
+# An example for the Compose installation. Prometheus must be on the networks
+# paperwasp_metrics and paperwasp_workers: docs/operations.md, "Watch it".
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files: [alerts.yml]
+
+scrape_configs:
+  - job_name: paperwasp
+    dns_sd_configs:
+      - names: [api, admin, gateway, dispatcher, notifier, sealer]
+        type: A
+        port: 9464
+    relabel_configs:
+      - source_labels: [__meta_dns_name]
+        target_label: process
+
+  # The alerts need to know the queue of each worker.
+  - job_name: paperwasp-workers
+    dns_sd_configs:
+      - names:
+          - worker-image
+          - worker-document
+          - worker-media
+          - worker-media-large
+          - worker-ebook
+          - worker-data
+        type: A
+        port: 9100
+    relabel_configs:
+      - source_labels: [__meta_dns_name]
+        regex: worker-(.+)
+        target_label: queue
+        replacement: convert.$1

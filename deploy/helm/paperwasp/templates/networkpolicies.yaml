@@ -1,0 +1,62 @@
+{{- $net := .Values.network }}
+{{- $storage := $net.storage }}
+{{- $audit := ternary $net.audit $storage (gt (len $net.audit.to) 0) }}
+{{- $internet := list (dict "ipBlock" (dict "cidr" "0.0.0.0/0" "except" (list "10.0.0.0/8" "100.64.0.0/10" "127.0.0.0/8" "169.254.0.0/16" "172.16.0.0/12" "192.168.0.0/16"))) }}
+{{- $pod := dict }}
+{{- range $name := list "gateway" "egress" "notifier" }}
+{{- $labels := include "paperwasp.selector" (dict "root" $ "name" $name) | fromYaml }}
+{{- $_ := set $pod $name (dict "to" (list (dict "podSelector" (dict "matchLabels" $labels)))) }}
+{{- end }}
+{{- $gateway := dict "port" 3100 "to" $pod.gateway.to }}
+{{- $egress := dict "port" 4750 "to" $pod.egress.to }}
+{{- $db := $net.database }}
+{{- $broker := $net.broker }}
+{{- $worker := list (dict "podSelector" (dict "matchLabels" (dict "app.kubernetes.io/instance" .Release.Name "paperwasp/worker" "true"))) }}
+{{- $rules := dict
+  "api" (dict "to" (list $db $broker $storage $net.mail) "from" $net.appFrom "port" 3000)
+  "admin" (dict "to" (list $db $storage $audit $net.mail) "from" $net.adminFrom "port" 3000)
+  "gateway" (dict "to" (list $db $broker $storage) "from" $worker "port" 3100)
+  "dispatcher" (dict "to" (list $db $broker $storage))
+  "notifier" (dict "to" (list $db $broker $egress))
+  "sealer" (dict "to" (list $db $audit))
+  "migrate" (dict "to" (list $db))
+  "buckets" (dict "to" (list $storage $audit))
+  "egress" (dict "to" (list (dict "port" 443 "to" (concat $internet .Values.egress.extraTo))) "from" $pod.notifier.to "port" 4750)
+  "clamav-update" (dict "to" (list (dict "port" 443 "to" $internet))) }}
+{{- if not .Values.clamav.enabled }}{{ $_ := unset $rules "clamav-update" }}{{ end }}
+{{- range $name := keys .Values.workers.families }}
+{{- $_ := set $rules (printf "worker-%s" $name) (dict "to" (list $broker $storage $gateway) "metrics" 9100) }}
+{{- end }}
+{{- range $what := list "database" "broker" "storage" "appFrom" "adminFrom" }}
+{{- $value := get $net $what }}
+{{- if not (kindIs "slice" $value) }}{{ $value = $value.to }}{{ end }}
+{{- if not $value }}{{ fail (printf "network.%s needs at least one address" $what) }}{{ end }}
+{{- end }}
+{{- /* Everything not listed here is refused, in both directions. */}}
+{{- range $name, $rule := $rules }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {{- include "paperwasp.meta" (dict "root" $ "name" $name) | nindent 2 }}
+spec:
+  podSelector: { matchLabels: { {{- include "paperwasp.selector" (dict "root" $ "name" $name) | replace "\n" ", " -}} } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    {{- if $rule.from }}
+    - from: {{- toYaml $rule.from | nindent 8 }}
+      ports: [{ port: {{ $rule.port }} }]
+    {{- end }}
+    {{- if and $net.metricsFrom (not (has $name (list "migrate" "buckets" "egress" "clamav-update"))) }}
+    - from: {{- toYaml $net.metricsFrom | nindent 8 }}
+      ports: [{ port: {{ $rule.metrics | default 9464 }} }]
+    {{- end }}
+  egress:
+    - to: {{- toYaml $net.dns | nindent 8 }}
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    {{- range $rule.to }}
+    {{- if .to }}
+    - to: {{- toYaml .to | nindent 8 }}
+      ports: [{ port: {{ .port }} }]
+    {{- end }}
+    {{- end }}
+{{- end }}

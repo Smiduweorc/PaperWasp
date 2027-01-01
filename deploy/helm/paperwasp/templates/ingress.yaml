@@ -1,0 +1,25 @@
+{{- range $name := list "api" "admin" }}
+{{- $ingress := get $.Values.ingress (ternary "admin" "app" (eq $name "admin")) }}
+{{- $url := ternary $.Values.urls.admin $.Values.urls.app (eq $name "admin") }}
+{{- if $ingress.enabled }}
+{{- $host := (urlParse $url).hostname }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  {{- include "paperwasp.meta" (dict "root" $ "name" $name) | nindent 2 }}
+  {{- with $ingress.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ required "an ingress needs its className" $ingress.className }}
+  tls: [{ hosts: [{{ $host }}], secretName: {{ required "an ingress needs its tlsSecret" $ingress.tlsSecret }} }]
+  rules:
+    - host: {{ $host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: {{ $.Release.Name }}-{{ $name }}, port: { name: http } } }
+{{- end }}
+{{- end }}

@@ -1,0 +1,130 @@
+# Every alert says what to do; the runbook has the details.
+groups:
+  - name: paperwasp
+    rules:
+      - alert: PaperwaspNoMetrics
+        expr: >-
+          max by (process) (up{job="paperwasp"}) == 0 or absent(paperwasp_tasks)
+        for: 3m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.process }} does not answer, or the dispatcher cannot read the database."
+          description: "Look at the state and the log of the process, and of PostgreSQL."
+          runbook: docs/operations.md#process-down
+      - alert: PaperwaspServerErrors
+        expr: >-
+          sum by (route) (rate(paperwasp_http_request_seconds_count{status=~"5.."}[5m])) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.route }} answers with server errors."
+          description: "Search the log of the API for the errors and check PostgreSQL first."
+          runbook: docs/operations.md#server-errors
+      - alert: PaperwaspSlowAnswers
+        expr: >-
+          histogram_quantile(0.95, sum by (le, route) (rate(paperwasp_http_request_seconds_bucket{route!~".*events.*|.*/task$|.*claim.*"}[10m]))) > 2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "5% of the calls to {{ $labels.route }} take over 2 seconds."
+          description: "Look for a busy database and for waiting connections."
+          runbook: docs/operations.md#slow-answers
+      - alert: PaperwaspDatabasePoolFull
+        expr: >-
+          sum by (process) (paperwasp_database_connections{state="wanted"}) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Requests in {{ $labels.process }} wait for a database connection."
+          description: "Look for long transactions in PostgreSQL."
+          runbook: docs/operations.md#slow-answers
+      - alert: PaperwaspNoWorker
+        expr: >-
+          sum by (queue) (paperwasp_tasks{status=~"waiting|queued"}) > 0 unless on (queue) sum by (queue) (paperwasp_worker_consuming) > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Files wait in {{ $labels.queue }} and no worker takes them."
+          description: "Start a worker for this queue, or read in its log why it refuses to start."
+          runbook: docs/operations.md#no-worker
+      - alert: PaperwaspLongWait
+        expr: >-
+          max by (queue) (paperwasp_oldest_waiting_task_seconds) > 1800
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "A file has waited over 30 minutes in {{ $labels.queue }}."
+          description: "Add workers, unless one department has sent a large batch that may take this long."
+          runbook: docs/operations.md#long-wait
+      - alert: PaperwaspLostAttempts
+        expr: >-
+          sum by (family) (increase(paperwasp_task_attempts_total{outcome="lost"}[15m])) > 3
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: "Workers of {{ $labels.family }} vanish while they convert."
+          description: "Check the workers for restarts and for the memory limit."
+          runbook: docs/operations.md#lost-attempts
+      - alert: PaperwaspManyFailures
+        expr: >-
+          sum(increase(paperwasp_tasks_ended_total{outcome="failed"}[30m])) > 20 and sum(increase(paperwasp_tasks_ended_total{outcome="failed"}[30m])) / sum(increase(paperwasp_tasks_ended_total[30m])) > 0.3
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Over 30% of the conversions fail."
+          description: "Look which error code and which family the workers report."
+          runbook: docs/operations.md#many-failures
+      - alert: PaperwaspDispatcherFailures
+        expr: >-
+          sum by (work) (increase(paperwasp_round_failures_total[10m])) > 3 or sum by (work) (increase(paperwasp_round_failures_total{work=~"history|events|shorter_retention|storage_usage"}[1h])) > 2
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "The dispatcher keeps failing at {{ $labels.work }}."
+          description: "Read the error in the log of the dispatcher."
+          runbook: docs/operations.md#dispatcher-failures
+      - alert: PaperwaspFilesNotDeleted
+        expr: >-
+          max(paperwasp_overdue_file_seconds) > 3600
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: "Files are over an hour past their time and still stored."
+          description: "Check the storage and its credentials, because these files should be gone."
+          runbook: docs/operations.md#files-not-deleted
+      - alert: PaperwaspInfectedFile
+        expr: >-
+          sum(increase(paperwasp_infected_files_total[15m])) > 0
+        for: 0m
+        labels: { severity: warning }
+        annotations:
+          summary: "A scan found something in an uploaded file."
+          description: "The file is blocked. The audit trail says who uploaded it."
+          runbook: docs/operations.md#infected-file
+      - alert: PaperwaspDeliveriesFail
+        expr: >-
+          sum(increase(paperwasp_deliveries_total{outcome="failed"}[15m])) > 10 and sum(increase(paperwasp_deliveries_total{outcome="delivered"}[15m])) == 0
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "No webhook gets through."
+          description: "Check the egress proxy and the way out of the server."
+          runbook: docs/operations.md#deliveries-fail
+      - alert: PaperwaspNoEgressProxy
+        expr: >-
+          sum(increase(paperwasp_deliveries_total{outcome="no_proxy"}[10m])) > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Webhooks wait because the egress proxy does not answer."
+          description: "Start the egress proxy."
+          runbook: docs/operations.md#deliveries-fail
+      - alert: PaperwaspAuditNotSealed
+        expr: >-
+          max(paperwasp_audit_unsealed_seconds) > 900 or absent(paperwasp_audit_unsealed_seconds)
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Audit events have had no seal for over 15 minutes."
+          description: "Read the error of the sealer. Change nothing in the database or the archive before you know the cause."
+          runbook: docs/operations.md#audit-not-sealed

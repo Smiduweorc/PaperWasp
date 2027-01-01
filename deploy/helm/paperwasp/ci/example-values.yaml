@@ -1,0 +1,24 @@
+# Used by CI to render and check the chart. The addresses are examples.
+secretKeyBackedUp: true
+image: { registry: registry.example.com/paperwasp, tag: 0.1.0 }
+urls:
+  app: https://app.example.com
+  admin: https://admin.example.com
+  files: https://files.example.com
+mailFrom: PaperWasp <paperwasp@example.com>
+storage: { endpoint: https://s3.internal.example.com }
+network:
+  database: { to: [{ ipBlock: { cidr: 10.0.5.0/28 } }] }
+  broker: { to: [{ ipBlock: { cidr: 10.0.5.16/28 } }] }
+  storage: { to: [{ ipBlock: { cidr: 10.0.6.0/28 } }] }
+  mail: { to: [{ ipBlock: { cidr: 10.0.7.4/32 } }] }
+  appFrom: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress } } }]
+  adminFrom:
+    [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: ingress-admin } } }]
+  metricsFrom: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } } }]
+ingress:
+  app: { enabled: true, className: public, tlsSecret: app-tls }
+  admin: { enabled: true, className: admins, tlsSecret: admin-tls }
+buckets: { create: true }
+workers:
+  keda: { enabled: true, prometheus: "http://prometheus.monitoring.svc:9090" }

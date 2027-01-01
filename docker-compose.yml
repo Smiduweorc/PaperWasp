@@ -1,0 +1,57 @@
+# Development services. Ports are bound to this machine only.
+name: paperwasp
+
+services:
+  postgres:
+    image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+    environment:
+      POSTGRES_USER: paperwasp
+      POSTGRES_PASSWORD: paperwasp
+      POSTGRES_DB: paperwasp
+    ports:
+      - "127.0.0.1:5442:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U paperwasp -d paperwasp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Catches all mail: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+
+  rabbitmq:
+    image: rabbitmq:4.3-alpine@sha256:6b69c00811989ff9effcaa0614e7cf7952415b25de2cf4886fc4184398085f01
+    environment:
+      RABBITMQ_DEFAULT_USER: paperwasp
+      RABBITMQ_DEFAULT_PASS: paperwasp
+    hostname: rabbitmq
+    ports:
+      - "127.0.0.1:5682:5672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  # S3-compatible file storage. The credentials are for development only.
+  storage:
+    image: chrislusf/seaweedfs@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -volume.max=0 -master.volumeSizeLimitMB=1024
+    ports:
+      - "127.0.0.1:8343:8333"
+    volumes:
+      - storage-data:/data
+      - ./deploy/dev/s3.json:/etc/seaweedfs/s3.json:ro
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  storage-data:

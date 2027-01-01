@@ -1,0 +1,42 @@
+{{- if .Values.clamav.enabled }}
+{{- $here := dict "root" $ "name" "clamav-update" "image" "clamd" }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {{- include "paperwasp.meta" $here | nindent 2 }}
+spec:
+  accessModes: [{{ .Values.clamav.accessMode }}]
+  {{- with .Values.clamav.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources: { requests: { storage: 2Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {{- include "paperwasp.meta" $here | nindent 2 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { {{- include "paperwasp.selector" $here | replace "\n" ", " -}} } }
+  template:
+    metadata:
+      labels: {{- include "paperwasp.selector" $here | nindent 8 }}
+    spec:
+      {{- include "paperwasp.pod" $ | nindent 6 }}
+      securityContext: {{- include "paperwasp.clamavUser" $ | nindent 8 }}
+      containers:
+        - name: freshclam
+          image: {{ include "paperwasp.image" $here }}
+          {{- include "paperwasp.container" $ | nindent 10 }}
+          command: [freshclam, --daemon, --foreground, --stdout, --checks=12]
+          readinessProbe:
+            exec: { command: [sh, -c, "ls /var/lib/clamav/main.* /var/lib/clamav/daily.*"] }
+            periodSeconds: 10
+          resources: { requests: { cpu: 50m, memory: 256Mi }, limits: { memory: 2Gi } }
+          volumeMounts:
+            - { name: signatures, mountPath: /var/lib/clamav }
+            - { name: tmp, mountPath: /tmp }
+            - { name: tmp, mountPath: /var/log/clamav }
+      volumes:
+        - { name: signatures, persistentVolumeClaim: { claimName: {{ .Release.Name }}-clamav-update } }
+        - { name: tmp, emptyDir: {} }
+{{- end }}

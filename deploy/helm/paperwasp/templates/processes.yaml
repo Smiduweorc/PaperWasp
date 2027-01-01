@@ -1,0 +1,78 @@
+{{- range $name, $process := .Values.processes }}
+{{- $here := dict "root" $ "name" $name "image" "backend" }}
+{{- $scaled := and $process.autoscaling $process.autoscaling.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {{- include "paperwasp.meta" $here | nindent 2 }}
+spec:
+  {{- if not $scaled }}
+  replicas: {{ $process.replicas }}
+  {{- end }}
+  selector: { matchLabels: { {{- include "paperwasp.selector" $here | replace "\n" ", " -}} } }
+  template:
+    metadata:
+      labels: {{- include "paperwasp.selector" $here | nindent 8 }}
+    spec:
+      {{- include "paperwasp.pod" $ | nindent 6 }}
+      {{- include "paperwasp.spread" $here | nindent 6 }}
+      terminationGracePeriodSeconds: 45
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: {{ $name }}
+          image: {{ include "paperwasp.image" $here }}
+          {{- include "paperwasp.container" $ | nindent 10 }}
+          {{- if not (has $name (list "api" "admin")) }}
+          command: [bun, run, src/{{ $name }}.ts]
+          {{- end }}
+          env: {{- include "paperwasp.settings" $here | nindent 12 }}
+          envFrom: [{ secretRef: { name: {{ $.Values.secretPrefix }}-{{ $name }} } }]
+          ports:
+            {{- if has $name (list "api" "admin") }}
+            - { name: http, containerPort: 3000 }
+            {{- else if eq $name "gateway" }}
+            - { name: http, containerPort: 3100 }
+            {{- end }}
+            - { name: metrics, containerPort: 9464 }
+          startupProbe: { httpGet: { path: /health, port: metrics }, periodSeconds: 2, failureThreshold: 30 }
+          livenessProbe: { httpGet: { path: /health, port: metrics }, periodSeconds: 15, timeoutSeconds: 5 }
+          readinessProbe: { httpGet: { path: /ready, port: metrics }, periodSeconds: 10, timeoutSeconds: 6 }
+          {{- if has $name (list "api" "admin" "gateway") }}
+          # The service stops sending requests a moment after the pod is told to stop.
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
+          {{- end }}
+          resources: {{- toYaml $process.resources | nindent 12 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: { sizeLimit: 256Mi } }]
+{{- if has $name (list "api" "admin" "gateway") }}
+---
+apiVersion: v1
+kind: Service
+metadata: {{- include "paperwasp.meta" $here | nindent 2 }}
+spec:
+  selector: {{- include "paperwasp.selector" $here | nindent 4 }}
+  ports: [{ name: http, port: {{ ternary 3100 3000 (eq $name "gateway") }}, targetPort: http }]
+{{- end }}
+{{- if $scaled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {{- include "paperwasp.meta" $here | nindent 2 }}
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ $.Release.Name }}-{{ $name }} }
+  minReplicas: {{ $process.replicas }}
+  maxReplicas: {{ $process.autoscaling.max }}
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: {{ $process.autoscaling.cpu }} } }
+{{- end }}
+{{- if gt (int $process.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {{- include "paperwasp.meta" $here | nindent 2 }}
+spec:
+  maxUnavailable: 1
+  selector: { matchLabels: { {{- include "paperwasp.selector" $here | replace "\n" ", " -}} } }
+{{- end }}
+{{- end }}

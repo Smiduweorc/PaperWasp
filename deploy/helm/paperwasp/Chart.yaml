@@ -1,0 +1,7 @@
+apiVersion: v2
+name: paperwasp
+description: Self-hosted file converter
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.33.0-0"

@@ -1,0 +1,144 @@
+{{- $w := .Values.workers }}
+{{- if $w.yaraRules }}
+apiVersion: v1
+kind: ConfigMap
+metadata: {{- include "paperwasp.meta" (dict "root" $ "name" "yara") | nindent 2 }}
+data: {{- toYaml $w.yaraRules | nindent 2 }}
+{{- end }}
+{{- range $name, $family := $w.families }}
+{{- $here := dict "root" $ "name" (printf "worker-%s" $name) "image" $family.image }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {{- include "paperwasp.meta" $here | nindent 2 }}
+spec:
+  {{- if not $w.keda.enabled }}
+  replicas: {{ $family.replicas }}
+  {{- end }}
+  selector: { matchLabels: { {{- include "paperwasp.selector" $here | replace "\n" ", " -}} } }
+  template:
+    metadata:
+      labels:
+        {{- include "paperwasp.selector" $here | nindent 8 }}
+        paperwasp/worker: "true"
+      # New rules start new workers.
+      annotations: { paperwasp/rules: {{ toJson $w.yaraRules | sha256sum }} }
+    spec:
+      {{- include "paperwasp.pod" $ | nindent 6 }}
+      {{- include "paperwasp.spread" $here | nindent 6 }}
+      {{- with $w.runtimeClassName }}
+      runtimeClassName: {{ . }}
+      {{- end }}
+      {{- if not (kindIs "invalid" $w.hostUsers) }}
+      hostUsers: {{ $w.hostUsers }}
+      {{- end }}
+      {{- with $w.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $w.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # Longer than the drain, so that a worker can finish or give back its files.
+      terminationGracePeriodSeconds: {{ add $w.drainSeconds 30 }}
+      securityContext: { runAsNonRoot: true, fsGroup: 10001 }
+      {{- if $.Values.clamav.enabled }}
+      initContainers:
+        # A sidecar: starts before the worker and stops after it.
+        - name: clamd
+          image: {{ include "paperwasp.image" (dict "root" $ "image" "clamd") }}
+          restartPolicy: Always
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          securityContext:
+            runAsUser: 996
+            runAsGroup: 996
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          startupProbe:
+            exec: { command: [test, -S, /run/clamav/clamd.sock] }
+            periodSeconds: 3
+            failureThreshold: 100
+          resources: {{- toYaml $.Values.clamav.resources | nindent 12 }}
+          volumeMounts:
+            - { name: signatures, mountPath: /var/lib/clamav, readOnly: true }
+            - { name: clamd, mountPath: /run/clamav }
+            - { name: tmp, mountPath: /tmp }
+      {{- end }}
+      containers:
+        - name: worker
+          image: {{ include "paperwasp.image" $here }}
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          securityContext:
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: {{- toYaml $w.seccompProfile | nindent 14 }}
+            {{- with $w.procMount }}
+            procMount: {{ . }}
+            {{- end }}
+          env:
+            - { name: QUEUE, value: convert.{{ $name }} }
+            - { name: SLOTS, value: {{ $family.slots | quote }} }
+            - { name: GATEWAY_URL, value: "http://{{ $.Release.Name }}-gateway:3100" }
+            - { name: DRAIN_SECONDS, value: {{ $w.drainSeconds | quote }} }
+            - { name: ALLOW_SINGLE_ISOLATION, value: {{ $w.allowSingleIsolation | quote }} }
+            - { name: SCAN, value: {{ ternary "clamd" "off" $.Values.clamav.enabled | quote }} }
+            {{- if $w.yaraRules }}
+            - { name: YARA_RULES_DIR, value: /etc/paperwasp/yara }
+            {{- end }}
+          # Both media queues use the same Secret, as in Compose.
+          envFrom: [{ secretRef: { name: {{ $.Values.secretPrefix }}-worker-{{ trimSuffix "-large" $name }} } }]
+          ports: [{ name: metrics, containerPort: 9100 }]
+          livenessProbe: { httpGet: { path: /healthz, port: metrics }, periodSeconds: 15, timeoutSeconds: 5, initialDelaySeconds: 10 }
+          readinessProbe: { httpGet: { path: /readyz, port: metrics }, periodSeconds: 10 }
+          resources: { requests: { cpu: {{ $family.cpu | quote }}, memory: 1Gi }, limits: { memory: {{ $family.memory }} } }
+          volumeMounts:
+            - { name: scratch, mountPath: /scratch }
+            - { name: clamd, mountPath: /run/clamav }
+            {{- /* One by one: a whole ConfigMap has each file twice, as a link and in a hidden
+            folder, and YARA refuses a rule that it has already seen. */}}
+            {{- range $file, $_ := $w.yaraRules }}
+            - { name: yara, mountPath: /etc/paperwasp/yara/{{ $file }}, subPath: {{ $file }}, readOnly: true }
+            {{- end }}
+      volumes:
+        {{- if $w.yaraRules }}
+        - { name: yara, configMap: { name: {{ $.Release.Name }}-yara } }
+        {{- end }}
+        - { name: scratch, emptyDir: { sizeLimit: {{ $family.scratch }} } }
+        - { name: clamd, emptyDir: { sizeLimit: 1Mi } }
+        - { name: tmp, emptyDir: {} }
+        {{- if $.Values.clamav.enabled }}
+        - { name: signatures, persistentVolumeClaim: { claimName: {{ $.Release.Name }}-clamav-update, readOnly: true } }
+        {{- end }}
+{{- if gt (int $family.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {{- include "paperwasp.meta" $here | nindent 2 }}
+spec:
+  maxUnavailable: 1
+  selector: { matchLabels: { {{- include "paperwasp.selector" $here | replace "\n" ", " -}} } }
+{{- end }}
+{{- if $w.keda.enabled }}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: {{- include "paperwasp.meta" $here | nindent 2 }}
+spec:
+  scaleTargetRef: { name: {{ $.Release.Name }}-worker-{{ $name }} }
+  minReplicaCount: {{ $family.replicas }}
+  maxReplicaCount: {{ $family.max }}
+  # A long conversion should not be cut off because the queue was empty for a moment.
+  cooldownPeriod: 600
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: {{ required "workers.keda.prometheus is required" $w.keda.prometheus | quote }}
+        # Every dispatcher reports the same number. One worker for each 10 files.
+        query: sum(max by (status) (paperwasp_tasks{queue="convert.{{ $name }}"}))
+        threshold: {{ mul 10 $family.slots | quote }}
+{{- end }}
+{{- end }}
