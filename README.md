@@ -19,7 +19,7 @@ Examples of such problems:
 
 ## Capability
 
-- Reads 61 formats and writes 45, in 476 [conversions](#formats), with LibreOffice, FFmpeg, ImageMagick, Calibre, Pandoc and others. Each runs in a sandbox without network. Files can have up to 10 GB unless an administrator changes the limit.
+- Reads 64 formats and writes 45, in 491 [conversions](#formats), with LibreOffice, FFmpeg, ImageMagick, Calibre, Pandoc and others. Each runs in a sandbox without network. Files can have up to 10 GB unless an administrator changes the limit.
 - Scans uploads with ClamAV and YARA-X. Administrators set how, and which types are accepted.
 - Has a web app, a REST API, signed webhooks and Discord messages.
 - Has an admin panel with roles, approvals by a second person, usage figures and an audit trail that shows if somebody altered it.
@@ -40,7 +40,7 @@ Any measurements here, (speed limit) are just estimates and have not been fully 
 | DOCX, DOC, ODT, RTF | PDF, DOCX, ODT, HTML, TXT |
 | XLSX, XLS, ODS | PDF, XLSX, ODS, CSV |
 | PPTX, PPT, ODP | PDF, PPTX, ODP |
-| Markdown, HTML | DOCX, ODT, HTML, Markdown, TXT |
+| Markdown, HTML, reStructuredText, Org, LaTeX | DOCX, ODT, HTML, Markdown, TXT |
 | PDF | TXT, or PNG and JPEG with one picture per page |
 | MP4, MOV, MKV, WebM, AVI, TS, FLV, WMV, MPG, 3GP, OGV | MP4, MKV, WebM, MOV, AVI, TS, animated GIF, or only the sound as below |
 | MP3, WAV, FLAC, OGG, Opus, M4A, AAC, AIFF, AC3, WMA, AMR, CAF, M4B, MKA | MP3, WAV, FLAC, OGG, Opus, M4A, AAC, AIFF, AC3, WMA |

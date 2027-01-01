@@ -474,5 +474,20 @@
 	{ "family": "data", "from": "xml", "to": "jsonl" },
 	{ "family": "data", "from": "xml", "to": "tsv" },
 	{ "family": "data", "from": "yaml", "to": "jsonl" },
-	{ "family": "data", "from": "yaml", "to": "tsv" }
+	{ "family": "data", "from": "yaml", "to": "tsv" },
+	{ "family": "document", "from": "rst", "to": "docx" },
+	{ "family": "document", "from": "rst", "to": "odt" },
+	{ "family": "document", "from": "rst", "to": "html" },
+	{ "family": "document", "from": "rst", "to": "md" },
+	{ "family": "document", "from": "rst", "to": "txt" },
+	{ "family": "document", "from": "org", "to": "docx" },
+	{ "family": "document", "from": "org", "to": "odt" },
+	{ "family": "document", "from": "org", "to": "html" },
+	{ "family": "document", "from": "org", "to": "md" },
+	{ "family": "document", "from": "org", "to": "txt" },
+	{ "family": "document", "from": "tex", "to": "docx" },
+	{ "family": "document", "from": "tex", "to": "odt" },
+	{ "family": "document", "from": "tex", "to": "html" },
+	{ "family": "document", "from": "tex", "to": "md" },
+	{ "family": "document", "from": "tex", "to": "txt" }
 ]

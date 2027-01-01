@@ -99,6 +99,19 @@ func references(t *testing.T, secret string) []reference {
 		{"document", "md", "odt", func(a string) []byte {
 			return []byte("![x](" + a + ")\n\n```{=opendocument}\nx\n```\n\n\\include{" + a + "}\n")
 		}, []string{"completed"}},
+		{"document", "rst", "html", func(a string) []byte {
+			return []byte("x\n\n.. include:: " + a + "\n\n.. image:: " + a + "\n")
+		}, []string{"completed", "invalid invalid_input"}},
+		{"document", "rst", "docx", func(a string) []byte {
+			return []byte("x\n\n.. csv-table:: t\n   :file: " + a + "\n\n.. raw:: html\n   :file: " + a + "\n")
+		}, []string{"completed", "invalid invalid_input"}},
+		{"document", "org", "odt", func(a string) []byte {
+			return []byte("#+SETUPFILE: " + a + "\n#+INCLUDE: \"" + a + "\"\n* x\n[[" + a + "]]\n")
+		}, []string{"completed"}},
+		{"document", "tex", "docx", func(a string) []byte {
+			path := strings.TrimPrefix(a, "file://")
+			return []byte(`\documentclass{article}\begin{document}x \input{` + path + `}\include{` + path + `}\verbatiminput{` + path + `}\lstinputlisting{` + path + `}\includegraphics{` + a + `}\immediate\write18{cat ` + path + `}\end{document}`)
+		}, []string{"completed"}},
 		{"document", "odt", "pdf", func(a string) []byte {
 			return odt(t, `<text:section text:name="s"><text:section-source xlink:href="`+a+`" xlink:type="simple"/></text:section><text:p>x<draw:frame svg:width="2cm" svg:height="2cm"><draw:image xlink:href="`+a+`" xlink:type="simple"/></draw:frame></text:p>`)
 		}, []string{"completed"}},
@@ -226,6 +239,12 @@ func TestBombs(t *testing.T) {
 		}
 		doubled := files(t, map[string]string{"a": xml, "b": xml, "c": xml, "[Content_Types].xml": "x"})
 		expect(t, doubled, "docx", "pdf", "invalid invalid_input", limits)
+		macros, previous := `\def\a{xxxxxxxxxx}`, "a"
+		for level := 'b'; level <= 'm'; level++ {
+			macros += fmt.Sprintf(`\def\%c{%s}`, level, strings.Repeat(`\`+previous, 10))
+			previous = string(level)
+		}
+		expect(t, []byte(macros+`\m`), "tex", "txt", "failed out_of_memory", limits)
 	case "data":
 		laughs := "a: &a [x,x,x,x,x,x,x,x,x,x]\n"
 		for level := 'b'; level <= 'j'; level++ {

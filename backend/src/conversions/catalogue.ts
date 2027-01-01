@@ -85,6 +85,8 @@ export const OTHER_NAMES: Readonly<Record<string, string>> = {
 	heif: "heic",
 	htm: "html",
 	markdown: "md",
+	rest: "rst",
+	latex: "tex",
 	yml: "yaml",
 	oga: "ogg",
 	m4v: "mp4",
@@ -95,6 +97,7 @@ export const OTHER_NAMES: Readonly<Record<string, string>> = {
 	ndjson: "jsonl",
 };
 const TEXT_DOCUMENTS = ["docx", "doc", "odt", "rtf"] as const;
+const MARKUP_TARGETS = ["docx", "odt", "html", "md", "txt"] as const;
 
 export const GROUPS: readonly Group[] = [
 	{
@@ -119,9 +122,11 @@ export const GROUPS: readonly Group[] = [
 	{
 		family: "document",
 		from: ["md", "html"],
-		to: ["docx", "odt", "html", "md", "txt"],
+		to: MARKUP_TARGETS,
 		options: [],
 	},
+	/** Not written: LaTeX can run commands and read files where somebody typesets it. */
+	{ family: "document", from: ["rst", "org", "tex"], to: MARKUP_TARGETS, options: [] },
 	{ family: "document", from: ["pdf"], to: ["txt"], options: [] },
 	/** One picture per page, in a zip file. */
 	{ family: "document", from: ["pdf"], to: ["png", "jpeg"], options: ["dpi"] },

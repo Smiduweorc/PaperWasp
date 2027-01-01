@@ -43,6 +43,9 @@ const SEEN_AS: Record<string, readonly string[]> = {
 /** Plain text has no signature, so the detector says nothing about it. */
 const UNMARKED: ReadonlySet<string> = new Set([
 	"md",
+	"rst",
+	"org",
+	"tex",
 	"html",
 	"svg",
 	"fb2",

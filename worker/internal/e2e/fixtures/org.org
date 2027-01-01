@@ -1,0 +1,23 @@
+* Report
+:PROPERTIES:
+:CUSTOM_ID: report
+:END:
+Hello *world*, with [[https://example.invalid][a link]] and /stress/.
+
+| Name  | Count |
+|-------+-------|
+| Ana   | 1     |
+| Bjorn | 2     |
+
+** Second part
+:PROPERTIES:
+:CUSTOM_ID: second-part
+:END:
+- one
+- two
+
+** Third part
+:PROPERTIES:
+:CUSTOM_ID: third-part
+:END:
+The end.

@@ -66,7 +66,7 @@ func matches(file *os.File, size int64, start []byte, format string) error {
 		ok = xmlRoot(file) == "svg"
 	case "fb2":
 		ok = xmlRoot(file) == "FictionBook"
-	case "html", "md", "json", "yaml", "toml", "csv", "xml":
+	case "html", "md", "rst", "org", "tex", "json", "yaml", "toml", "csv", "xml":
 		ok = isText(start)
 	case "srt":
 		ok = isText(start) && holds(start, "-->")

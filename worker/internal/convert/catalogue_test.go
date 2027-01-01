@@ -44,7 +44,16 @@ func TestSameCatalogueAsTheBackend(t *testing.T) {
 			}
 		}
 	}
-	if len(catalogue.Pairs) != 476 {
-		t.Errorf("%d pairs, the end-to-end tests ran 476: run them again and change this number", len(catalogue.Pairs))
+	if len(catalogue.Pairs) != 491 {
+		t.Errorf("%d pairs, the end-to-end tests ran 491: run them again and change this number", len(catalogue.Pairs))
+	}
+}
+
+// LaTeX can run commands and read files where somebody typesets it.
+func TestLaTeXIsNeverWritten(t *testing.T) {
+	for _, from := range []string{"md", "html", "rst", "org", "docx", "tex"} {
+		if Supported(from, "tex") {
+			t.Errorf("%s to tex is on offer", from)
+		}
 	}
 }

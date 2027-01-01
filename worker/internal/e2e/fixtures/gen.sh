@@ -21,6 +21,7 @@ The end.
 M
 python3 --version >/dev/null 2>&1 || true
 pandoc -s md.md -o html.html --metadata title=Report
+pandoc -s md.md -o rst.rst; pandoc -s md.md -o org.org; pandoc -s md.md -o tex.tex
 pandoc md.md -o docx.docx; pandoc md.md -o pptx.pptx; pandoc md.md -o epub.epub --metadata title=Report
 printf 'Name,Count,When\nAna,1,2026-01-02\nBj\303\266rn,2.5,2026-01-03\n' > csv.csv
 so() { soffice --headless -env:UserInstallation=file:///tmp/p --convert-to "$1" --outdir /tmp/o "$2" >/dev/null 2>&1; }

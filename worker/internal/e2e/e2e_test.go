@@ -182,7 +182,7 @@ func TestWrongType(t *testing.T) {
 		}
 		expect(t, fixture(t, other), p.From, p.To, "invalid invalid_input", nil)
 		// An empty text or TOML file is a valid one.
-		if !slices.Contains([]string{"md", "html", "toml"}, p.From) {
+		if !slices.Contains([]string{"md", "html", "rst", "org", "tex", "toml"}, p.From) {
 			expect(t, nil, p.From, p.To, "invalid invalid_input", nil)
 		}
 	}

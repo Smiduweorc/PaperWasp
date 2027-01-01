@@ -82,7 +82,7 @@ var groups = []group{
 	{textDocuments, []string{"txt"}, officeText},
 	{[]string{"xlsx", "xls", "ods"}, []string{"pdf", "xlsx", "ods", "csv"}, office},
 	{[]string{"pptx", "ppt", "odp"}, []string{"pdf", "pptx", "odp"}, office},
-	{[]string{"md", "html"}, []string{"docx", "odt", "html", "md", "txt"}, markup},
+	{[]string{"md", "html", "rst", "org", "tex"}, []string{"docx", "odt", "html", "md", "txt"}, markup},
 	{[]string{"pdf"}, []string{"txt"}, pdfText},
 	{[]string{"pdf"}, []string{"png", "jpeg"}, pdfPages},
 	{video, videoTargets, transcodeVideo},

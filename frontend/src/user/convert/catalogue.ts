@@ -68,7 +68,7 @@ const USUAL: [RegExp, string[]][] = [
 	[/^(png|svg)$/, ["jpeg", "png"]],
 	[/^jpeg$/, ["png", "webp"]],
 	[/^(docx?|odt|rtf|xlsx?|ods|pptx?|odp)$/, ["pdf"]],
-	[/^(md|html)$/, ["docx"]],
+	[/^(md|html|rst|org|tex)$/, ["docx"]],
 	[/^pdf$/, ["png", "txt"]],
 	[/^(mp4|mov|mkv|webm|avi|ts|flv|wmv|mpg|3gp|ogv)$/, ["mp4", "webm"]],
 	[/^(mp3|wav|flac|ogg|opus|m4a|aac|aiff|ac3|wma|amr|caf|m4b|mka)$/, ["mp3", "wav"]],

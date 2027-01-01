@@ -39,6 +39,8 @@ it("refuses a file with another name than its content", async () => {
 it("knows the other names of a format", () => {
 	expect(formatFromName("Scan.TIF")).toBe("tiff");
 	expect(formatFromName("photo.jpg")).toBe("jpeg");
+	expect(formatFromName("paper.latex")).toBe("tex");
+	expect(formatFromName("guide.rest")).toBe("rst");
 	expect(formatFromName("run.exe")).toBeUndefined();
 	expect(formatFromName("no-ending")).toBeUndefined();
 });

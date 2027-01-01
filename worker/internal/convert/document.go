@@ -104,7 +104,7 @@ func pdfFilter(from string) string {
 }
 
 func markup(job Job) error {
-	formats := map[string]string{"md": "gfm", "html": "html", "docx": "docx", "odt": "odt", "txt": "plain"}
+	formats := map[string]string{"md": "gfm", "html": "html", "rst": "rst", "org": "org", "tex": "latex", "docx": "docx", "odt": "odt", "txt": "plain"}
 	result := TempDir + "/result." + job.To
 	args := []string{
 		// No reading of other files that the text refers to.
