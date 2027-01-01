@@ -12,7 +12,8 @@ A self hostable file converter for organisations. People and programs upload pic
 - Has an admin panel with roles, approvals by a second person, usage figures and an audit trail that shows if somebody altered it.
 - Signs people in with their email address and a code, by email or from an authenticator app. There are no passwords.
 
-One installation serves one organisation. It has not had an outside penetration test. The target of a million conversions a day comes from a calculation, not from a test.
+This is a single tenant system and this has not yet been vetted by security exerts.
+Any measurements here (speed limit) is just an estimate and has not been fully tested.
 
 - [Install and run it](docs/operations.md)
 - [Use it from a program](docs/api.md)
