@@ -95,6 +95,10 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 
 The files listed in `.shared-files` come from [black-garden-ants](https://github.com/Smiduweorc/black-garden-ants). Change them there first, or the "Shared files" check fails.
 
+## Docker images
+
+We do not publish built images yet, so you [build them yourself](docs/operations.md). A dedicated GitHub Action that builds and releases them will be added in the future.
+
 ## License
 
 [ISC](LICENSE). [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES) has the licences of the packages in the web apps, and `worker/THIRD_PARTY_NOTICES` those in the worker. After changing dependencies, run `bun run notices`.
