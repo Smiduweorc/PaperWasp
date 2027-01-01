@@ -1,0 +1,8 @@
+title = "T"
+day = 2026-01-02
+[owner]
+name = "Ana"
+[[item]]
+id = 1
+[[item]]
+id = 2

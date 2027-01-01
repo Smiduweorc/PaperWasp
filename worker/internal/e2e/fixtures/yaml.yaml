@@ -1,0 +1,7 @@
+name: Ana
+count: 3
+items:
+  - id: 1
+    ok: yes
+  - id: 2
+    ok: no

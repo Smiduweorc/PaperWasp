@@ -1,0 +1,57 @@
+package convert
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestContentDecides(t *testing.T) {
+	cases := []struct {
+		format, content string
+		ok              bool
+	}{
+		{"png", "\x89PNG\r\n\x1a\n...", true},
+		{"png", "\x89PNG", false},
+		{"jpeg", "\x89PNG\r\n\x1a\n...", false},
+		{"avif", "\x00\x00\x00\x18ftypmif1\x00\x00\x00\x00avifmif1", true},
+		{"heic", "\x00\x00\x00\x18ftypmif1\x00\x00\x00\x00avifmif1", false},
+		{"heic", "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic", true},
+		{"mp4", "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic", false},
+		{"mp4", "\x00\x00\x00\x14ftypisom\x00\x00\x02\x00isom", true},
+		// The version number spells a brand, which must not count.
+		{"avif", "\x00\x00\x00\x10ftypisomavif", false},
+		{"mp4", "#EXTM3U\n", false},
+		{"mov", "\x00\x00\x00\x08wide\x00\x00\x00\x00mdat", true},
+		{"mp3", "\xff\xfb\x90\x00", true},
+		{"mp3", "ffconcat version 1.0", false},
+		{"pdf", "junk\n%PDF-1.7", true},
+		{"svg", "<?xml version=\"1.0\"?><!-- x --><svg xmlns=\"http://www.w3.org/2000/svg\"/>", true},
+		{"svg", "<html><svg/></html>", false},
+		{"svg", "push graphic-context", false},
+		{"fb2", "<FictionBook/>", true},
+		{"md", "# Title", true},
+		{"md", "", true},
+		{"html", "%PDF-1.7", false},
+		{"csv", "a\x00b", false},
+		{"json", "\xff\xfe[\x00]\x00", true},
+		{"docx", "PK\x03\x04", false},
+		{"doc", "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", false},
+		{"mobi", "BOOKMOBI", false},
+		{"unknown", "x", false},
+	}
+	for _, c := range cases {
+		path := filepath.Join(t.TempDir(), "input")
+		if err := os.WriteFile(path, []byte(c.content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		err := checkType(path, c.format)
+		if c.ok && err != nil {
+			t.Errorf("%s %q: %v", c.format, c.content, err)
+		}
+		if !c.ok && !errors.Is(err, errInvalid) {
+			t.Errorf("%s %q: got %v", c.format, c.content, err)
+		}
+	}
+}

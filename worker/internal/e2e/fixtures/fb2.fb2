@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+<description>
+    <title-info>
+        <genre>antique</genre>
+        <author><first-name></first-name><last-name>Unknown</last-name></author>
+        <book-title>Report</book-title>
+        <lang>en</lang>
+    </title-info>
+    <document-info>
+        <author><first-name></first-name><last-name>Unknown</last-name></author>
+        <program-used>calibre 8.5.0</program-used>
+        <date>31.12.2026</date>
+        <id>bb80c5dd-8f08-4b72-b16e-25fc2b203c55</id>
+        <version>1.0</version>
+    </document-info>
+    <publish-info>
+        <year>2026</year>
+    </publish-info>
+</description>
+<body>
+<section>
+<empty-line/><empty-line/>
+<p><strong>Report</strong></p>
+<empty-line/>
+</section>
+<section>
+<empty-line/><empty-line/>
+<p><strong>Report</strong></p>
+<p>Hello <strong>world</strong>, with <a l:href="https://example.invalid">a link</a> and <emphasis>stress</emphasis>.</p>
+<empty-line/>
+<p><strong>Name</strong></p>
+<p><strong>Count</strong></p>
+<empty-line/>
+<p>Ana</p>
+<p>1</p>
+<empty-line/>
+<p>Bjorn</p>
+<p>2</p>
+<empty-line/>
+<p><strong>Second part</strong></p>
+<p>one</p>
+<p>two</p>
+<empty-line/>
+<p><strong>Third part</strong></p>
+<p>The end.</p>
+<empty-line/>
+</section>
+</body>
+
+</FictionBook>

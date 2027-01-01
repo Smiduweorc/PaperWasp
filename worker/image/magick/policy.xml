@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- libvips asks ImageMagick for BMP only. Everything else stays shut: remote, script and font formats too. -->
+<policymap>
+	<policy domain="delegate" rights="none" pattern="*"/>
+	<policy domain="filter" rights="none" pattern="*"/>
+	<policy domain="path" rights="none" pattern="@*"/>
+	<policy domain="coder" rights="none" pattern="*"/>
+	<policy domain="coder" rights="read" pattern="BMP"/>
+</policymap>
