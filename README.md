@@ -15,6 +15,7 @@ A self hostable file converter for organisations. People and programs upload pic
 This is a single tenant system and this has not yet been vetted by security exerts.
 Any measurements here (speed limit) is just an estimate and has not been fully tested.
 
+- [Install it on Ubuntu](docs/install-ubuntu.md)
 - [Install and run it](docs/operations.md)
 - [Use it from a program](docs/api.md)
 
