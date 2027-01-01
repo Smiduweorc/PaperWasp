@@ -57,3 +57,13 @@ The files listed in `.shared-files` come from [black-garden-ants](https://github
 ## License
 
 [ISC](LICENSE)
+
+## Lore
+
+Paper wasps take fibres from dead wood, chew them slowly into a pulp, which they will then press firmly into layers that comes very close to paper. Kinda like conversion.
+
+PaperWasp has a clean git history as the original was inspired by [ConvertX](https://github.com/C4illin/ConvertX/), which while was a cool project caused several issues when we were hosting a few instances during an event.
+
+As a result from run 1 of the event and the noted difficulties, we made an initial revision of it (adding a cache, job limits, microservice style and using postgresql instead), but we still noticed a few oddities when handling larger workloads across different users.
+
+One thing that bugged (HAHA BUGGED) us the most that we had very little control over the roles, user's details and logins (some other stuff like lacking an API as well but yeah). So this project is based on a lesson well learnt and an ideal version of what we would have wanted for the event.
