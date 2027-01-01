@@ -1,0 +1,59 @@
+# PaperWasp
+
+![PaperWasp logo](./assets/logo.png)
+
+A self hostable file converter for organisations. People and programs upload pictures, documents, films, e-books and data, and get them back in another format. Each department keeps its files to itself.
+
+![A batch of 40 documents, 23 of them converted](./docs/screenshots/convert-running.png)
+
+- Converts between 43 formats with LibreOffice, FFmpeg, ImageMagick, Calibre, Pandoc and others, each run in a sandbox without network. Files can have up to 10 GB unless an administrator changes the limit.
+- Scans uploads with ClamAV and YARA-X. Administrators set how, and which types are accepted.
+- Has a web app, a REST API, signed webhooks and Discord messages.
+- Has an admin panel with roles, approvals by a second person, usage figures and an audit trail that shows if somebody altered it.
+- Signs people in with their email address and a code, by email or from an authenticator app. There are no passwords.
+
+One installation serves one organisation. It has not had an outside penetration test. The target of a million conversions a day comes from a calculation, not from a test.
+
+- [Install and run it](docs/operations.md)
+- [Use it from a program](docs/api.md)
+
+## Work on it
+
+You need Bun 1.5 and Docker.
+
+```sh
+bun install
+cp backend/.env.example backend/.env
+openssl rand -base64 48   # JWT_SECRET in backend/.env
+openssl rand -base64 32   # SECRET_KEY in backend/.env
+bun run db:up
+bun run db:migrate
+cd backend
+bun run create-owner --email ada@example.com --name "Ada"
+bun run dev               # http://localhost:3000, API description at /docs
+METRICS_PORT=9465 bun run start:dispatcher  # in a second terminal
+```
+
+Codes arrive in Mailpit at <http://localhost:8025>.
+
+Every process serves its metrics on port 9464. Give each one its own `METRICS_PORT` when several run on one machine, or the second logs that the port is taken and goes on without metrics.
+
+## Check it
+
+```sh
+bun run lint && bun run test
+```
+
+`bun run help` lists all tasks. Each is defined once, in `scripts/tasks.sh`, and the git hooks and CI call that script. `lint` and `test` cover the Go worker too when Go is installed.
+
+The tests use an in-process PostgreSQL and need no Docker. Those about database roles and row-level security are skipped, unless `TEST_POSTGRES_URL` names a PostgreSQL 19 server as its superuser. After changing `backend/src/db/schema.ts`, run `bun run db:generate`. After changing a REST route, run `bun run openapi` in `backend`.
+
+## Commit and release
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org), because the changelog is made from them. The hooks format and lint what you commit, and run the tests before a push. `bun run release v1.2.3` on `main` runs the checks, sets the version, writes `CHANGELOG.md` and makes the tag. It pushes nothing unless you set `PUSH=1`.
+
+The files listed in `.shared-files` come from [black-garden-ants](https://github.com/Smiduweorc/black-garden-ants). Change them there first, or the "Shared files" check fails.
+
+## License
+
+[ISC](LICENSE)
